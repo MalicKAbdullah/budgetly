@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🧮 Budgetly
+# 🧮 Budgetly: private, offline budget and expense tracker for Android
 
 ### Know where your money goes.
 
@@ -11,6 +11,9 @@ A private, offline-first budget tracker that follows cash **and** digital money 
 ![Built with Flutter](https://img.shields.io/badge/Built%20with-Flutter-027DFD?style=flat-square&logo=flutter)
 ![Privacy](https://img.shields.io/badge/Data-Offline%20%26%20Encrypted-34D399?style=flat-square)
 ![Trackers](https://img.shields.io/badge/Trackers-0-34D399?style=flat-square)
+
+[![Get it on Offlyne](https://img.shields.io/badge/Get_it_on-Offlyne-0F62D6?style=for-the-badge)](https://offlyne-store.vercel.app/budgetly)
+[![Download APK](https://img.shields.io/github/v/release/MalicKAbdullah/budgetly?label=Download%20APK&style=for-the-badge&color=0F62D6)](https://github.com/MalicKAbdullah/budgetly/releases/latest)
 
 </div>
 
