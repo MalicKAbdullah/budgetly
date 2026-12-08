@@ -4,6 +4,7 @@ import 'package:core_backup/core_backup.dart';
 import 'package:core_lock/core_lock.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
+import 'package:core_update/core_update.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,7 +102,7 @@ class SettingsScreen extends ConsumerWidget {
           const _Footnote('Replaces all data with a .budgetlybackup file.'),
           if (!kStoreBuild) ...[
             const _Section('Updates'),
-            const _UpdateCheckTile(),
+            const UpdateCheckTile(),
           ],
           const SizedBox(height: AppSpacing.xl),
           const _About(),
@@ -220,37 +221,33 @@ class _AutoCaptureTileState extends ConsumerState<_AutoCaptureTile>
 
 /// "Check for updates on open" toggle + a manual "Check now" action, backed by
 /// core_update. On by default; the only network call the app makes.
-class _UpdateCheckTile extends ConsumerStatefulWidget {
-  const _UpdateCheckTile();
+class UpdateCheckTile extends ConsumerStatefulWidget {
+  const UpdateCheckTile({super.key});
 
   @override
-  ConsumerState<_UpdateCheckTile> createState() => _UpdateCheckTileState();
+  ConsumerState<UpdateCheckTile> createState() => _UpdateCheckTileState();
 }
 
-class _UpdateCheckTileState extends ConsumerState<_UpdateCheckTile> {
+class _UpdateCheckTileState extends ConsumerState<UpdateCheckTile> {
   bool _checking = false;
 
   Future<void> _checkNow() async {
     setState(() => _checking = true);
-    final info = await ref.read(updateServiceProvider).check();
+    final result = await ref.read(updateServiceProvider).check();
     if (!mounted) return;
     setState(() => _checking = false);
-    final messenger = ScaffoldMessenger.of(context);
-    if (info == null) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text("You're on the latest version.")),
-      );
-    } else {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('Update available · v${info.version}'),
-          action: SnackBarAction(
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(updateCheckMessage(result)),
+        action: switch (result) {
+          UpdateAvailable(:final info) => SnackBarAction(
             label: 'Update',
             onPressed: () => ref.read(updateServiceProvider).openDownload(info),
           ),
-        ),
-      );
-    }
+          UpToDate() || UpdateCheckFailed() => null,
+        },
+      ),
+    );
   }
 
   @override
