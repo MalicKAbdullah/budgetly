@@ -366,4 +366,91 @@ void main() {
       expect(Savings.openLoans(data), isEmpty);
     });
   });
+
+  group('Open loans are grouped by the person who owes them', () {
+    AppData twoPeople(List<Txn> txns) => AppData(
+      accounts: [_account('cash', opening: 100000)],
+      people: [
+        const Person(id: 'p-ali', name: 'Ali'),
+        const Person(id: 'p-sara', name: 'Sara'),
+      ],
+      txns: txns,
+    );
+
+    Txn lent(
+      String id,
+      String personId,
+      String name,
+      int minor,
+      DateTime d, {
+      bool counts = false,
+    }) => _txn(
+      id: id,
+      amountMinor: minor,
+      reimbursableMinor: minor,
+      date: d,
+      counterparty: name,
+      splits: [TxnSplit(personId: personId, amountMinor: minor)],
+      receivableCountsAsSavings: counts,
+    );
+
+    test('one group per person, by id, loans newest first', () {
+      final data = twoPeople([
+        lent('a1', 'p-ali', 'Ali', 1000, DateTime(2026, 7, 2)),
+        lent('s1', 'p-sara', 'Sara', 500, DateTime(2026, 7, 20)),
+        lent('a2', 'p-ali', 'Ali', 2000, DateTime(2026, 7, 9)),
+      ]);
+      final groups = Savings.openLoansByPerson(data);
+      // Sara's newest loan is newer than Ali's, so she is listed first.
+      expect(groups.map((g) => g.key), ['p-sara', 'p-ali']);
+      expect(groups.last.entries.map((e) => e.txn.id), ['a2', 'a1']);
+      expect(groups.last.outstandingMinor, 3000);
+      expect(groups.last.txnIds, {'a1', 'a2'});
+    });
+
+    test('two people with the same name stay separate', () {
+      final data = AppData(
+        accounts: [_account('cash', opening: 100000)],
+        people: [
+          const Person(id: 'p-1', name: 'Ali'),
+          const Person(id: 'p-2', name: 'Ali'),
+        ],
+        txns: [
+          lent('x', 'p-1', 'Ali', 1000, DateTime(2026, 7, 2)),
+          lent('y', 'p-2', 'Ali', 1000, DateTime(2026, 7, 3)),
+        ],
+      );
+      final groups = Savings.openLoansByPerson(data);
+      expect(groups.map((g) => g.txnIds), [
+        {'y'},
+        {'x'},
+      ]);
+    });
+
+    test('a person with nothing owed is not listed', () {
+      final data = twoPeople([
+        lent('a1', 'p-ali', 'Ali', 1000, DateTime(2026, 7, 2)),
+      ]);
+      expect(Savings.openLoansByPerson(data).map((g) => g.key), ['p-ali']);
+    });
+
+    test('counts is true for all, false for none, null for a mix', () {
+      PersonLoans ali(List<bool> flags) => Savings.openLoansByPerson(
+        twoPeople([
+          for (final (i, f) in flags.indexed)
+            lent(
+              'a$i',
+              'p-ali',
+              'Ali',
+              1000,
+              DateTime(2026, 7, 1 + i),
+              counts: f,
+            ),
+        ]),
+      ).single;
+      expect(ali([true, true]).counts, isTrue);
+      expect(ali([false, false]).counts, isFalse);
+      expect(ali([true, false]).counts, isNull);
+    });
+  });
 }

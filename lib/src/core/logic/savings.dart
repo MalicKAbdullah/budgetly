@@ -148,6 +148,27 @@ abstract final class Savings {
     return rows;
   }
 
+  /// The open loans grouped by the person who owes them, so the owner can
+  /// decide for one person at once. Each group keeps its loans newest first and
+  /// the groups are ordered by their newest loan. A person is identified by
+  /// [PersonPosition.key], never by the displayed name.
+  static List<PersonLoans> openLoansByPerson(AppData data) {
+    final groups = <PersonLoans>[
+      for (final person in PeopleLedger.positions(data))
+        if (person.openEntries(DebtKind.owedToYou) case final entries
+            when entries.isNotEmpty)
+          PersonLoans(
+            key: person.key,
+            name: person.name,
+            entries: entries..sort((a, b) => b.txn.date.compareTo(a.txn.date)),
+          ),
+    ];
+    groups.sort(
+      (a, b) => b.entries.first.txn.date.compareTo(a.entries.first.txn.date),
+    );
+    return groups;
+  }
+
   /// Opening balances are timeless, so only the transactions are filtered.
   static AppData _upTo(AppData data, DateTime day) => data.copyWith(
     txns: [
@@ -155,4 +176,38 @@ abstract final class Savings {
         if (!t.date.isAfter(DashboardFlow.endOfDay(day))) t,
     ],
   );
+}
+
+/// One person's open loans, newest first.
+@immutable
+final class PersonLoans {
+  const PersonLoans({
+    required this.key,
+    required this.name,
+    required this.entries,
+  });
+
+  /// The person's ledger identity ([PersonPosition.key]).
+  final String key;
+
+  /// The name as displayed.
+  final String name;
+  final List<DebtEntry> entries;
+
+  int get outstandingMinor =>
+      entries.fold(0, (sum, e) => sum + e.outstandingMinor);
+
+  /// The transactions behind the loans. A split expense lent to several people
+  /// is one transaction with one flag, so it is shared with them.
+  Set<String> get txnIds => {for (final e in entries) e.txn.id};
+
+  /// True when every loan counts as the owner's money, false when none does,
+  /// null when it is mixed.
+  bool? get counts {
+    final counted = entries
+        .where((e) => e.txn.receivableCountsAsSavings)
+        .length;
+    if (counted == entries.length) return true;
+    return counted == 0 ? false : null;
+  }
 }
