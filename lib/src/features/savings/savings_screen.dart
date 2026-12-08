@@ -71,7 +71,7 @@ class _Body extends ConsumerWidget {
     final (start, end) = filter.resolve(now);
     final p = Savings.position(data);
     final window = Savings.period(data, start, end);
-    final loans = Savings.openLoans(data);
+    final loans = Savings.openLoansByPerson(data);
     final c = SuiteColors.of(context);
 
     return ListView(
@@ -168,14 +168,17 @@ class _Body extends ConsumerWidget {
           RowGroup(
             separatorIndent: 0,
             children: [
-              for (final loan in loans)
-                _LoanRow(
-                  entry: loan,
+              for (final person in loans)
+                _PersonLoans(
+                  person: person,
                   code: code,
-                  onChanged: (v) => ref
+                  onSetAll: (v) => ref
+                      .read(appDataProvider.notifier)
+                      .setReceivablesCountAsSavings(person.txnIds, v),
+                  onSetOne: (loan, v) => ref
                       .read(appDataProvider.notifier)
                       .setReceivableCountsAsSavings(loan.txn.id, v),
-                  onOpen: () => context.push('/txn/${loan.txn.id}'),
+                  onOpen: (loan) => context.push('/txn/${loan.txn.id}'),
                 ),
             ],
           ),
@@ -245,6 +248,71 @@ class _PeriodCard extends StatelessWidget {
   }
 }
 
+/// One person's open loans: a header whose checkbox decides for all of them
+/// at once (partly filled when they differ), then each loan with its own
+/// switch.
+class _PersonLoans extends StatelessWidget {
+  const _PersonLoans({
+    required this.person,
+    required this.code,
+    required this.onSetAll,
+    required this.onSetOne,
+    required this.onOpen,
+  });
+
+  final PersonLoans person;
+  final String code;
+  final ValueChanged<bool> onSetAll;
+  final void Function(DebtEntry loan, bool counts) onSetOne;
+  final ValueChanged<DebtEntry> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SuiteColors.of(context);
+    final n = person.entries.length;
+    return Column(
+      children: [
+        AppListRow(
+          leading: IconBadge(
+            monogram: person.name.characters.first.toUpperCase(),
+          ),
+          title: person.name,
+          subtitle: n == 1 ? '1 loan' : '$n loans',
+          trailing: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: AmountText(
+              person.outstandingMinor,
+              code: code,
+              style: AppTextStyles.number,
+              alignment: AlignmentDirectional.centerEnd,
+            ),
+          ),
+        ),
+        CheckboxListTile(
+          dense: true,
+          tristate: true,
+          controlAffinity: ListTileControlAffinity.trailing,
+          contentPadding: const EdgeInsets.only(left: 68, right: AppSpacing.md),
+          title: Text(
+            'All count as my money',
+            style: AppTextStyles.bodyMedium.copyWith(color: c.textSecondary),
+          ),
+          value: person.counts,
+          // A mixed set is completed rather than cleared.
+          onChanged: (_) => onSetAll(person.counts != true),
+        ),
+        for (final loan in person.entries)
+          _LoanRow(
+            entry: loan,
+            code: code,
+            onChanged: (v) => onSetOne(loan, v),
+            onOpen: () => onOpen(loan),
+          ),
+      ],
+    );
+  }
+}
+
 /// One open loan, with the switch that decides whether it still counts as the
 /// owner's money.
 class _LoanRow extends StatelessWidget {
@@ -264,16 +332,12 @@ class _LoanRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = SuiteColors.of(context);
     final counts = entry.txn.receivableCountsAsSavings;
-    final who = entry.txn.counterparty.trim().isEmpty
-        ? PeopleLedger.unnamedLabel
-        : entry.txn.counterparty.trim();
     return Column(
       children: [
         AppListRow(
           onTap: onOpen,
-          leading: IconBadge(monogram: who.characters.first.toUpperCase()),
-          title: who,
-          subtitle: DateFormat.yMMMd().format(entry.txn.date),
+          dense: true,
+          title: DateFormat.yMMMd().format(entry.txn.date),
           trailing: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 140),
             child: AmountText(

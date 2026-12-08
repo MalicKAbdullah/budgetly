@@ -229,11 +229,16 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
   /// Read at compute time by [Savings.position], so flipping it re-derives
   /// every figure — including historical ones — without rewriting a record.
   Future<void> setReceivableCountsAsSavings(String txnId, bool value) =>
+      setReceivablesCountAsSavings({txnId}, value);
+
+  /// [setReceivableCountsAsSavings] for several loans in one save, so a
+  /// person's whole set changes together or not at all.
+  Future<void> setReceivablesCountAsSavings(Set<String> txnIds, bool value) =>
       _commit(
         _data.copyWith(
           txns: [
             for (final t in _data.txns)
-              if (t.id == txnId)
+              if (txnIds.contains(t.id))
                 t.copyWith(receivableCountsAsSavings: value)
               else
                 t,
