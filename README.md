@@ -1,139 +1,149 @@
 <div align="center">
 
-# 🧮 Budgetly: private, offline budget and expense tracker for Android
+<img src="assets/icon/icon.png" alt="Budgetly icon" width="96">
 
-### Know where your money goes.
+# Budgetly
 
-A private, offline-first budget tracker that follows cash **and** digital money — with per-category budgets, split expenses, and encrypted backups.
+A complete picture of your money: spending, budgets, accounts and what you share with friends, all in one place.
 
-![License](https://img.shields.io/badge/License-MIT-2F9E44?style=flat-square)
-![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20iOS-2F9E44?style=flat-square)
-![Built with Flutter](https://img.shields.io/badge/Built%20with-Flutter-027DFD?style=flat-square&logo=flutter)
-![Privacy](https://img.shields.io/badge/Data-Offline%20%26%20Encrypted-34D399?style=flat-square)
-![Trackers](https://img.shields.io/badge/Trackers-0-34D399?style=flat-square)
-
-[![Get it on Offlyne](https://img.shields.io/badge/Get_it_on-Offlyne-0F62D6?style=for-the-badge)](https://offlyne-store.vercel.app/budgetly)
-[![Download APK](https://img.shields.io/github/v/release/MalicKAbdullah/budgetly?label=Download%20APK&style=for-the-badge&color=0F62D6)](https://github.com/MalicKAbdullah/budgetly/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/MalicKAbdullah/budgetly)](https://github.com/MalicKAbdullah/budgetly/releases/latest)
+[![MIT licence](https://img.shields.io/github/license/MalicKAbdullah/budgetly)](LICENSE)
+[Budgetly on the Offlyne store](https://offlyne-store.vercel.app/budgetly)
 
 </div>
 
-> ### 🔒 Private by design
-> Budgetly works **completely offline**. Your accounts, transactions, and budgets are **encrypted on your device**. No account, no servers, no analytics — your finances never leave your phone.
+<table>
+  <tr>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/1-dark.webp"><img src="docs/screenshots/1-light.webp" alt="The Budgetly home screen showing how much of December's budget is left, two budgets to watch and who owes money." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/2-dark.webp"><img src="docs/screenshots/2-light.webp" alt="The Budgets screen with December spending against each category's budget and what is left in each." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/3-dark.webp"><img src="docs/screenshots/3-light.webp" alt="The Activity list with December spending and income, and each day's transactions including a split bill." width="100%"></picture></td>
+  </tr>
+  <tr>
+    <td align="center">What is left to spend</td>
+    <td align="center">Monthly category budgets</td>
+    <td align="center">Every transaction, searchable</td>
+  </tr>
+</table>
 
-Budgetly answers one question well: *where did my money go this month?* It tracks cash and digital together with an accounts model, so moving money around never looks like spending — and it handles the messy real-world cases (splitting a bill, getting paid back, recurring bills) that generic budget apps get wrong.
+Budgetly is a free, open-source budget app for Android. Keep track of cash, bank accounts and money shared with friends, and see what is left to spend this month. It works in any currency and needs no account.
 
-## ✨ Features
+## Features
 
-**Track cash and digital together**
-- **Accounts** — cash, bank, wallet, card — each with a live balance.
-- **Transfers** between your own accounts: an ATM withdrawal is `Bank → Cash`, so it moves money without ever counting as spending.
-- Fast entry of expenses, income, and transfers.
-- **Your currency**: any ISO 4217 currency, chosen on first launch and written the way your phone's locale writes numbers. Changing it later relabels amounts and never converts them.
+- **Accounts**: cash, bank, wallet and card, each with its own balance. A transfer between them does not count as spending.
+- **Category budgets**: a monthly limit per category, with a warning when one is close to it or over it.
+- **Split bills**: share an expense in either direction. Only your share counts as spending, and you can see who owes what and settle up.
+- **Your currency**: choose any world currency. Amounts get its decimal places and follow your phone's number format.
+- **Bank alerts**: if your currency is Pakistani rupees, turn bank and wallet notifications into entries that you confirm.
+- **Savings target**: set an amount to keep and see what is free to spend above it.
+- **Recurring entries**: salary, rent and subscriptions repeat weekly, monthly or yearly and catch up when you open the app.
+- **Search and statements**: filter by date, category and account, and export a PDF statement of the dates you chose.
+- **Home screen widgets**: what is left this month, and an overview of spending. Amounts can be masked.
+- **App lock and backup**: a password or fingerprint lock, a recovery key, and encrypted backups to a folder you choose.
 
-**Budget with intent**
-- **Categories with monthly budgets**, progress bars, and over-budget warnings.
-- A **dashboard** showing spend vs income for the window you picked, total balance across accounts, and recent activity.
+<table>
+  <tr>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/4-dark.webp"><img src="docs/screenshots/4-light.webp" alt="The People screen listing who owes you and whom you owe after splitting bills." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-dark.webp"><img src="docs/screenshots/5-light.webp" alt="The first screen of Budgetly, asking which currency your amounts are in, with a button to use US dollars." width="100%"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/6-dark.webp"><img src="docs/screenshots/6-light.webp" alt="The Savings screen showing the amount free to spend above a target, with money lent out listed below." width="100%"></picture></td>
+  </tr>
+  <tr>
+    <td align="center">Split bills, settle up</td>
+    <td align="center">Choose your currency</td>
+    <td align="center">Keep savings untouched</td>
+  </tr>
+</table>
 
-**Savings — a pot spread across every account**
-- **Savings is an earmark, not an account.** Your money keeps moving between cash, bank and wallet, so Budgetly reserves an *amount* rather than a place. The dashboard card answers the one question that matters: **how much has to stay put**, and **how much is actually safe to spend** — total balance minus everything reserved.
-- **Earmarking is neither spending nor income.** Reserving money doesn't move it, so an earmark never changes an account balance and is left out of Spent, Income, budgets, the category breakdown, the spending chart and the statement — the same treatment a settlement gets. Reserve Rs 20,000 of a Rs 100,000 salary and Budgetly shows Rs 80,000 of income and Rs 20,000 reserved, not Rs 100,000 you might spend twice.
-- **A target with a plus or minus.** Set the amount you want held back and every screen shows how far ahead or short you are.
-- **A warning when you dip in.** If you have less money than you have reserved, Budgetly says so, by how much — the whole point of tracking it.
-- **Categories can be savings by nature.** Give a category a rule — *adds to savings* or *takes from savings* — and every transaction in it counts, **including the hundreds you already recorded**. The rule is read live, so you never make a pass over old records.
-- **Per-transaction override, three ways.** Any transaction can inherit its category's rule, move a specific amount in, or take a specific amount out. Inheriting always shows you what it currently resolves to, so nothing is a mystery. An explicit `0` opts one transaction out of its category's rule.
-- **Recurring amounts.** A recurring salary can set a fixed amount aside every month even though salary isn't a savings category — every occurrence it posts carries the earmark.
-- **Earmark what you already recorded.** From the Savings screen, a full-page multi-select list of the transactions in your chosen window: tick as many as you like and **Move to savings**, **Take from savings**, or **Reset to category default** — applied to the whole selection in one go.
-- **Transfers never move savings.** Bank → Cash changes where your money sits, not how much of it is saved, so a transfer carries no savings effect whatever its category says.
+## Install
 
-**Settle up with people — one bill, several people, both directions**
-- **People registry.** Add, rename and remove the people you share bills with from the People screen. Names are typed — no contacts permission, nothing leaves the device. Renaming updates every transaction that names them. Somebody who still appears on a transaction can't be deleted; Budgetly tells you how many to clear first rather than quietly losing who owes what.
-- **Split one expense with several people.** Enter the split total, then assign it: add people, type each share, or tap **Split evenly**. The running "still to assign" line has to reach zero, so a half-assigned bill is never saved. A split points one way only — either they owe you or you owe them.
-- **Either direction.** *They owe me back* (you fronted the bill) or *I owe them* (someone else paid your share). Either way only **your share** counts as your spending, and the rest becomes a debt with that person's name on it.
-- **Older transactions too.** Anything recorded before this version opens in the same editor, keeps its numbers exactly, and can have people added to it.
-- **People / Settle up** shows each person's net position — "Ali owes you 1,200", "You owe Sara 300" — the transactions behind it, and a **Settle** action. A settlement clears that person's **oldest debt first**.
-- **A settlement is never income and never spending.** Money that only passes through you — a friend paying you back, or you paying them back — moves real cash in and out of your account balance but is left out of Spent, Income, budgets, the category breakdown and the statement. Pay 1,000, mark 500 as owed to you, get the 500 back: Budgetly shows you spent **500** and are **500** poorer, not that you broke even.
-- Lists never show a bare "−1,000" for a bill you only fronted. A split reads *Your share Rs 500 · you paid Rs 1,000 · Rs 500 owed by Ali*, so the full amount can never be mistaken for your own spending.
+1. On your phone, open the [latest release](https://github.com/MalicKAbdullah/budgetly/releases/latest).
+2. Under Assets, download the file ending in `arm64-v8a.apk`. It fits most phones made since 2017. If Android says the app is not compatible, download the file ending in `universal.apk`.
+3. Open the downloaded file. Android says your browser is not allowed to install unknown apps. Tap Settings, allow it, go back and tap Install.
+4. Google Play Protect may warn about an app it has not seen or ask to scan it. The source for this app is in this repository if you want to check it first.
+5. Open Budgetly, choose your currency, add an account such as Cash or your bank, then add your first transaction.
+6. The app tells you when a new version is out. Tap the card to download it, then confirm the install. You can switch the check off in Settings.
 
-**One date filter, everywhere, remembered**
-- A single window — **This month / Last 3 months / Last 6 months / This year / All time / Custom range** — shared by the dashboard, the activity list and the statement export. Pick it once on any screen and the others follow.
-- **Custom range** opens a two-date calendar picker. Whatever you choose is remembered across launches, so the app reopens on the window you care about.
-- **Tap a category, see the transactions.** Tapping a row in the dashboard's Top categories card opens Activity filtered to that category. Activity also has its own category picker, plus search, alongside the type and account filters — they all narrow together inside the selected date window, and a banner names whatever is hiding rows with one tap to clear it. "Uncategorized" is a filter of its own. The category filter is per-session: the date window is remembered across launches, the category deliberately is not.
+## Privacy and permissions
 
-**Automate the boring parts**
-- **Recurring transactions** (salary, rent, subscriptions) post automatically, with catch-up on open.
-- **Auto-capture from notifications (Android, Pakistani rupee only)** — available when your currency is PKR. With your opt-in "notification access", Budgetly reads bank/wallet transaction alerts (e.g. Meezan SMS) **on-device**, nudges you, and files them under **Captured transactions**. Tapping one opens a **review sheet** right over the list: the bank, amount, date, and direction come pre-filled from the alert, and every one of them stays editable — the **purpose/note** is always yours to write. Alerts the parser can't read still open the same sheet with the raw text and a blank amount, so there is always a way to add one. Nothing disappears: every captured alert stays in **History**, marked Added (with the transaction it became) or Dismissed, and a dismissed one can be added later with **Add anyway**.
-- **A captured alert can be a transfer, not spending.** Reviewing one offers Expense / Income / **Transfer**. A transfer asks for From and To accounts and skips the category — an ATM withdrawal is `Bank → Cash`, so it never counts as spending and the cash isn't double-counted when you spend it later. Alerts mentioning "withdrawn", "withdrawal" or "ATM" open on Transfer already; you can always switch it back.
+Accounts, transactions, people, budgets and captured alerts stay on the phone in a file encrypted with AES-256-GCM. The key is kept in Android Keystore. A bank alert that arrives while Budgetly is closed waits in a second encrypted file until you next open it.
 
-**Yours alone**
-- **Fingerprint / device lock** — optionally require your fingerprint or device PIN to open the app (shared `core_lock`).
-- **Encrypted backup & restore** to a folder or **Google Drive**, protected by a passphrase only you know.
+Some figures are readable outside those files. The widgets keep their totals and category names in the app's private storage, and Budgetly's own notifications show amounts. Android's cloud backup and phone-to-phone transfer are turned off for Budgetly, so use its encrypted backup to move your data.
 
-## 🔒 Privacy & Security
+Notification access lets Android show Budgetly every notification on the phone. Budgetly keeps only those that mention rupees and a payment word. With any other currency, its notification reader is switched off.
 
-- **Offline-only.** No network code beyond your own optional Drive-folder backup — nothing to leak.
-- **Encrypted at rest.** The whole dataset is encrypted with **AES-256-GCM** under a random key held in the platform keystore.
-- **Your backups, your key.** Backups are encrypted with a separate passphrase via **Argon2id** — restorable on any device.
-- **What is readable outside the encrypted store.** The totals shown on home-screen widgets are kept in app-private preferences, and the "Transaction detected" notification shows the amount.
-- **No cloud or device-transfer copies.** Android backup is turned off for the app.
-- **On-device parsing.** Captured messages are read and parsed locally and never uploaded. Their text is kept in your capture history — inside the same encrypted store as everything else.
-- **No accounts, no telemetry, no ads.**
+Network requests:
 
-## 📸 Screenshots
+- If you choose a backup folder that a cloud app syncs, that app uploads the encrypted backup.
+- The app asks `api.github.com` for the latest version when it opens. You can switch this off in Settings.
+- It downloads an update from GitHub only when you tap to update.
 
-| Dashboard | Add transaction | Budgets | People / Settle up |
-| :---: | :---: | :---: | :---: |
-| _coming soon_ | _coming soon_ | _coming soon_ | _coming soon_ |
+There are no accounts, ads, analytics or crash reporting.
 
-## 🚀 Getting Started
+| Permission | Why | Optional |
+| --- | --- | --- |
+| Internet | Update check and download | Used only for those |
+| Notification access | Read bank and wallet notifications, for Pakistani rupees only | Yes, you grant it in Android settings |
+| Notifications | Budget warnings, monthly summary and captured alerts | Yes |
+| Biometrics, fingerprint | Unlock the app | Yes |
+| Install packages | Hand a downloaded update to Android's installer | Used only when you update |
+| Network state, wake lock, foreground service, run at boot, vibrate | Added by the widget and notification libraries | No |
 
-**Prerequisites:** [Flutter SDK](https://docs.flutter.dev/get-started/install) (stable channel) and Android Studio / Xcode.
+## Limits
+
+- It holds one currency at a time and does not convert between currencies. Changing the currency keeps each number, and asks first if any would be rounded.
+- Bank alert capture works only when your currency is Pakistani rupees. It reads amounts written as PKR or Rs, with wording such as sent to, received from, debited or credited. It is tuned to Meezan Bank messages, so check what it fills in.
+- It does not connect to any bank, and it does not ask to read your SMS inbox.
+- It does not import CSV files or data from other budget apps.
+- Releases are for Android only. There is no sync between phones and no web version.
+- If you forget the app lock password, you need the recovery key or fingerprint unlock to get back in.
+
+## Questions
+
+### Is Budgetly free?
+
+Yes. It is free, open source under the MIT licence, and has no ads or paid tier.
+
+### Does Budgetly work without internet or an account?
+
+Yes. There is no account. Budgetly itself goes online only to check for and download updates, and you can switch the check off.
+
+### Does Budgetly read my SMS messages?
+
+It has no SMS permission. If you grant notification access, it can read the notification your messaging or bank app shows.
+
+### Can I use dollars or euros?
+
+Yes. Choose any world currency when you first open Budgetly, or later in Settings. Your amounts are not converted. Bank alert capture is only for Pakistani rupees.
+
+### How do I move to a new phone?
+
+Save an encrypted backup from Settings, copy the file over and choose Restore from backup.
+
+## Build from source
+
+You need Flutter 3.41.3 and the Android SDK.
 
 ```sh
-# 1. Clone
 git clone https://github.com/MalicKAbdullah/budgetly.git
 cd budgetly
-
-# 2. Install dependencies (also fetches secure-suite-core)
 flutter pub get
-
-# 3. Run on a connected device or emulator
-flutter run
-```
-
-**Build a release APK:**
-
-```sh
+flutter test
 flutter build apk --release
 ```
 
-Run the checks the way CI does:
+Without `android/key.properties` the release build is signed with your debug key, so it cannot update an installed copy from GitHub.
 
-```sh
-flutter analyze
-flutter test
-```
+[How it works](docs/how-it-works.md) describes the design.
 
-## 🏬 Store builds (F-Droid / IzzyOnDroid)
+## More from Offlyne
 
-F-Droid and IzzyOnDroid deliver updates themselves, so their build is made with a
-compile-time flag:
+- [OpenLock](https://offlyne-store.vercel.app/openlock): Keeps your private apps private. Lock any app with a PIN or fingerprint, keep its notifications private and choose when it locks.
+- [Tessera](https://offlyne-store.vercel.app/tessera): Beautiful widgets for your home screen, from clocks and weather to battery and calendar, styled the way you like.
+- [Vaultly](https://offlyne-store.vercel.app/vaultly): One safe place for your passwords, passkeys, cards and two-factor codes, ready to fill in when you sign in.
+- [Aithra](https://offlyne-store.vercel.app/aithra): A private AI assistant that lives on your phone. Talk to it, ask about your photos and documents, and let it help with everyday tasks.
+- [Reflect](https://offlyne-store.vercel.app/reflect): A private journal for your thoughts, photos and moods over time.
+- [Ledgerly](https://offlyne-store.vercel.app/ledgerly): Helps freelancers send invoices, follow payments and see what they earn.
+- [DoseWise](https://offlyne-store.vercel.app/dosewise): Medication reminders for you and the people you care for.
 
-```sh
-flutter build apk --release --dart-define=OFFLYNE_STORE=fdroid
-```
+## Licence
 
-With `OFFLYNE_STORE=fdroid` Budgetly removes the **Check for updates** rows in Settings,
-the home **update banner**, and every automatic update request. Without the flag
-(the default, and what the GitHub Release APKs use) the in-app updater is on.
-Fastlane listing text and screenshots live in
-[`fastlane/metadata/android/en-US`](fastlane/metadata/android/en-US).
-
-## 🧱 Built With
-
-- **Flutter** & **Dart** — one codebase, Android & iOS
-- **Riverpod** (state) · **go_router** (navigation) · **intl** (formatting)
-- [**secure-suite-core**](https://github.com/MalicKAbdullah/secure-suite-core) — shared encryption, storage, backup & design system
-
-## 📄 License
-
-[MIT](LICENSE) © 2026 Abdullah Malik — part of the [Secure Suite](https://github.com/MalicKAbdullah/secure-suite-core).
+[MIT](LICENSE), copyright 2026 Abdullah Malik.
