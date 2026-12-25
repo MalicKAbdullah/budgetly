@@ -247,6 +247,7 @@ final class Txn {
     if (splits.isNotEmpty) 'splits': [for (final s in splits) s.toJson()],
     if (personId != null) 'personId': personId,
     if (savingsEffectMinor != null) 'savingsEffectMinor': savingsEffectMinor,
+    if (receivableCountsAsSavings) 'receivableCountsAsSavings': true,
     'createdAt': createdAt.toIso8601String(),
   };
 }

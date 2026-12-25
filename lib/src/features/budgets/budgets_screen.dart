@@ -3,6 +3,7 @@ import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:budgetly/src/core/logic/month.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
 import 'package:budgetly/src/core/models/category.dart';
 import 'package:budgetly/src/core/money/money.dart';
@@ -149,7 +150,7 @@ class _MonthHero extends StatelessWidget {
         rows.fold(0, (s, r) => s + r.spentMinor) + uncategorizedMinor;
     final over = budgeted.where((r) => r.overBudget).length;
     final left = budgetMinor - spentInBudgeted;
-    final daysLeft = DateTime(now.year, now.month + 1, 0).day - now.day;
+    final daysLeft = daysLeftInMonth(now);
 
     return VaultCard(
       radius: AppSpacing.radiusXl,
@@ -167,7 +168,7 @@ class _MonthHero extends StatelessWidget {
               ),
               DeltaBadge(
                 delta: 0,
-                label: daysLeft == 1 ? '1 day left' : '$daysLeft days left',
+                label: daysLeft == 1 ? 'Last day' : '$daysLeft days left',
                 polarity: DeltaPolarity.neutral,
               ),
             ],

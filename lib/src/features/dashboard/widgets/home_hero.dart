@@ -2,6 +2,7 @@ import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:budgetly/src/core/logic/month.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
 import 'package:budgetly/src/core/logic/dashboard_summary.dart';
 import 'package:budgetly/src/core/money/money.dart';
@@ -34,9 +35,7 @@ class MonthHeroCard extends StatelessWidget {
     final now = summary.today;
     final month = DateTime(now.year, now.month);
     final monthName = DateFormat.MMMM().format(month);
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    // Today counts: money left today is still spendable today.
-    final daysLeft = daysInMonth - now.day + 1;
+    final daysLeft = daysLeftInMonth(now);
 
     final spent = summary.monthSpentMinor;
     final income = summary.monthIncomeMinor;
