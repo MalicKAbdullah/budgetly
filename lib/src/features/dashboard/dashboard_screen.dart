@@ -1,3 +1,4 @@
+import 'package:core_star/core_star.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:budgetly/src/core/state/category_filter.dart';
 import 'package:budgetly/src/core/store_build.dart';
 import 'package:budgetly/src/core/widgets/period_filter_bar.dart';
 import 'package:budgetly/src/core/widgets/txn_tile.dart';
+import 'package:budgetly/src/features/dashboard/star_ready_provider.dart';
 import 'package:budgetly/src/features/dashboard/widgets/dashboard_banners.dart';
 import 'package:budgetly/src/features/dashboard/widgets/dashboard_cards.dart';
 import 'package:budgetly/src/features/dashboard/widgets/savings_card.dart';
@@ -83,9 +85,8 @@ class _Body extends ConsumerWidget {
     final month = DateTime(now.year, now.month);
     final currency = data.currency;
     final filter = ref.watch(periodFilterProvider);
-    final summary = ref.watch(
-      dashboardSummaryProvider(DateTime(now.year, now.month, now.day)),
-    );
+    final today = DateTime(now.year, now.month, now.day);
+    final summary = ref.watch(dashboardSummaryProvider(today));
     final (start, end) = (summary.start, summary.end);
     // Budgets stay monthly (a budget is a per-month figure).
     final budgetRows = summary.budgetRows;
@@ -121,6 +122,10 @@ class _Body extends ConsumerWidget {
               const SizedBox(height: AppSpacing.lg),
               const CaptureBanner(),
               if (!kStoreBuild) const UpdateCard(),
+              StarCard(
+                prompt: ref.watch(starPromptProvider),
+                ready: ref.watch(starReadyProvider(today)),
+              ),
               MonthHeroCard(
                 summary: summary,
                 currency: currency,

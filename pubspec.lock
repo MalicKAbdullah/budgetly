@@ -141,6 +141,15 @@ packages:
       url: "https://github.com/MalicKAbdullah/secure-suite-core.git"
     source: git
     version: "0.1.0"
+  core_star:
+    dependency: "direct main"
+    description:
+      path: core_star
+      ref: "998ba08d7bc16c51fa8a2b4d988aaa4fe46b6b31"
+      resolved-ref: "998ba08d7bc16c51fa8a2b4d988aaa4fe46b6b31"
+      url: "https://github.com/MalicKAbdullah/secure-suite-core.git"
+    source: git
+    version: "0.1.0"
   core_storage:
     dependency: "direct main"
     description:

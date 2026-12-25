@@ -8,12 +8,14 @@ import 'package:core_backup/core_backup.dart';
 import 'package:core_crypto/core_crypto.dart';
 import 'package:core_lock/core_lock.dart';
 import 'package:core_notify/core_notify.dart';
+import 'package:core_star/core_star.dart';
 import 'package:core_storage/core_storage.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_update/core_update.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:budgetly/src/core/app_info.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/data/app_data_notifier.dart';
 import 'package:budgetly/src/core/data/period_filter_store.dart';
@@ -176,7 +178,7 @@ final captureServiceProvider = Provider<CaptureService>(
 // -- In-app update (core_update) ------------------------------------------
 
 final updateServiceProvider = Provider<IUpdateService>(
-  (_) => GithubUpdateService(owner: 'MalicKAbdullah', repo: 'budgetly'),
+  (_) => GithubUpdateService(owner: AppInfo.owner, repo: AppInfo.repo),
 );
 
 /// Secure-storage key for the auto-check preference.
@@ -203,6 +205,19 @@ final updateCheckProvider = FutureProvider<UpdateInfo?>((ref) async {
 
 /// Session-only dismissal of the update banner.
 final updateDismissedProvider = StateProvider<bool>((_) => false);
+
+/// The quiet request for a GitHub star (core_star).
+final starPromptProvider = Provider<StarPrompt>((ref) {
+  final prompt = StarPrompt(
+    const StarProject(
+      appName: AppInfo.name,
+      owner: AppInfo.owner,
+      repo: AppInfo.repo,
+    ),
+  );
+  ref.onDispose(prompt.dispose);
+  return prompt;
+});
 
 // -- Notifications (core_notify) ------------------------------------------
 

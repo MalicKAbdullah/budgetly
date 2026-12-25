@@ -14,11 +14,30 @@ This app ships **signed APKs** to GitHub Releases automatically via the
    git push origin v0.3.0
    ```
 
-3. The workflow builds signed APKs (universal + `arm64-v8a` + `armeabi-v7a` +
-   `x86_64`) and publishes a **GitHub Release** for the tag with auto-generated
-   notes. Most phones want the `arm64-v8a` APK; grab `universal` if unsure.
+3. The workflow builds signed APKs, checks their permissions and publishes a
+   **GitHub Release** for the tag with auto-generated notes.
 
-You can also run it manually: **Actions → Release → Run workflow**.
+You can also run it manually: **Actions → Release → Run workflow** (with an
+optional version label).
+
+## Release files
+
+| File | Who downloads it |
+| --- | --- |
+| `budgetly-<tag>-arm64-v8a.apk` | Most phones |
+| `budgetly-<tag>-armeabi-v7a.apk` | Older 32-bit phones |
+| `budgetly-<tag>-universal.apk` | Anyone unsure which one |
+| `budgetly-<tag>-x86_64.apk` | Emulators and x86 devices |
+| `budgetly-<tag>-store.apk` | Anyone who wants no in-app updater; IzzyOnDroid |
+| `budgetly-<tag>-update-arm64.apk`, `-update-arm32.apk` | The in-app updater only |
+
+The `update` files are byte-identical copies of the two arm APKs. GitHub counts
+downloads per file, so they separate updates from new installs without any
+tracking in the app. Their names leave out `arm64-v8a` and `armeabi-v7a`, so
+nothing that picks a download by processor name offers them.
+
+[`verify-apk-permissions.sh`](.github/scripts/verify-apk-permissions.sh) fails
+CI and the release if an APK asks to read shared storage.
 
 ## Signing
 
@@ -52,7 +71,7 @@ update requests (see `lib/src/core/store_build.dart`); the stores handle
 updates. A build without the flag is the GitHub build and keeps the in-app updater.
 
 - The [`Release`](.github/workflows/release.yml) workflow also builds a universal
-  store APK and attaches it to the GitHub Release as `budgetly-store.apk`. That is the
+  store APK and attaches it to the GitHub Release as `budgetly-<tag>-store.apk`. That is the
   asset IzzyOnDroid picks up.
 - F-Droid builds from source at the release tag with the same flag; its metadata
   draft is kept outside the repo (submitted to `fdroiddata`).

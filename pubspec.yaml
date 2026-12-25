@@ -86,6 +86,11 @@ dependencies:
       url: https://github.com/MalicKAbdullah/secure-suite-core.git
       path: core_update
       ref: 998ba08d7bc16c51fa8a2b4d988aaa4fe46b6b31
+  core_star:
+    git:
+      url: https://github.com/MalicKAbdullah/secure-suite-core.git
+      path: core_star
+      ref: 998ba08d7bc16c51fa8a2b4d988aaa4fe46b6b31
 
   cupertino_icons: ^1.0.8
   home_widget: ^0.10.0
