@@ -18,7 +18,7 @@ A private, offline-first budget tracker that follows cash **and** digital money 
 </div>
 
 > ### 🔒 Private by design
-> Budgetly works **completely offline**. Every account, transaction, and budget is **encrypted on your device**. No account, no servers, no analytics — your finances never leave your phone.
+> Budgetly works **completely offline**. Your accounts, transactions, and budgets are **encrypted on your device**. No account, no servers, no analytics — your finances never leave your phone.
 
 Budgetly answers one question well: *where did my money go this month?* It tracks cash and digital together with an accounts model, so moving money around never looks like spending — and it handles the messy real-world cases (splitting a bill, getting paid back, recurring bills) that generic budget apps get wrong.
 
@@ -28,6 +28,7 @@ Budgetly answers one question well: *where did my money go this month?* It track
 - **Accounts** — cash, bank, wallet, card — each with a live balance.
 - **Transfers** between your own accounts: an ATM withdrawal is `Bank → Cash`, so it moves money without ever counting as spending.
 - Fast entry of expenses, income, and transfers.
+- **Your currency**: any ISO 4217 currency, chosen on first launch and written the way your phone's locale writes numbers. Changing it later relabels amounts and never converts them.
 
 **Budget with intent**
 - **Categories with monthly budgets**, progress bars, and over-budget warnings.
@@ -60,7 +61,7 @@ Budgetly answers one question well: *where did my money go this month?* It track
 
 **Automate the boring parts**
 - **Recurring transactions** (salary, rent, subscriptions) post automatically, with catch-up on open.
-- **Auto-capture from notifications (Android)** — with your opt-in "notification access", Budgetly reads bank/wallet transaction alerts (e.g. Meezan SMS) **on-device**, nudges you, and files them under **Captured transactions**. Tapping one opens a **review sheet** right over the list: the bank, amount, date, and direction come pre-filled from the alert, and every one of them stays editable — the **purpose/note** is always yours to write. Alerts the parser can't read still open the same sheet with the raw text and a blank amount, so there is always a way to add one. Nothing disappears: every captured alert stays in **History**, marked Added (with the transaction it became) or Dismissed, and a dismissed one can be added later with **Add anyway**.
+- **Auto-capture from notifications (Android, Pakistani rupee only)** — available when your currency is PKR. With your opt-in "notification access", Budgetly reads bank/wallet transaction alerts (e.g. Meezan SMS) **on-device**, nudges you, and files them under **Captured transactions**. Tapping one opens a **review sheet** right over the list: the bank, amount, date, and direction come pre-filled from the alert, and every one of them stays editable — the **purpose/note** is always yours to write. Alerts the parser can't read still open the same sheet with the raw text and a blank amount, so there is always a way to add one. Nothing disappears: every captured alert stays in **History**, marked Added (with the transaction it became) or Dismissed, and a dismissed one can be added later with **Add anyway**.
 - **A captured alert can be a transfer, not spending.** Reviewing one offers Expense / Income / **Transfer**. A transfer asks for From and To accounts and skips the category — an ATM withdrawal is `Bank → Cash`, so it never counts as spending and the cash isn't double-counted when you spend it later. Alerts mentioning "withdrawn", "withdrawal" or "ATM" open on Transfer already; you can always switch it back.
 
 **Yours alone**
@@ -72,6 +73,8 @@ Budgetly answers one question well: *where did my money go this month?* It track
 - **Offline-only.** No network code beyond your own optional Drive-folder backup — nothing to leak.
 - **Encrypted at rest.** The whole dataset is encrypted with **AES-256-GCM** under a random key held in the platform keystore.
 - **Your backups, your key.** Backups are encrypted with a separate passphrase via **Argon2id** — restorable on any device.
+- **What is readable outside the encrypted store.** The totals shown on home-screen widgets are kept in app-private preferences, and the "Transaction detected" notification shows the amount.
+- **No cloud or device-transfer copies.** Android backup is turned off for the app.
 - **On-device parsing.** Captured messages are read and parsed locally and never uploaded. Their text is kept in your capture history — inside the same encrypted store as everything else.
 - **No accounts, no telemetry, no ads.**
 

@@ -7,7 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/logic/savings.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 import 'package:budgetly/src/core/widgets/period_filter_bar.dart';
@@ -50,7 +50,7 @@ class SavingsScreen extends ConsumerWidget {
         fullscreenDialog: true,
         builder: (_) => SavingsTargetScreen(
           initialMinor: data.savingsTargetMinor,
-          code: data.currencyCode,
+          currency: data.currency,
         ),
       ),
     );
@@ -66,7 +66,7 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
-    final code = data.currencyCode;
+    final currency = data.currency;
     final filter = ref.watch(periodFilterProvider);
     final (start, end) = filter.resolve(now);
     final p = Savings.position(data);
@@ -97,17 +97,17 @@ class _Body extends ConsumerWidget {
               const SizedBox(height: AppSpacing.smd),
               AmountText(
                 p.hasTarget ? p.freeToSpendMinor : p.positionMinor,
-                code: code,
+                currency: currency,
                 style: AppTextStyles.display,
                 color: p.isDipping ? c.warning : null,
               ),
               const SizedBox(height: AppSpacing.mdl),
-              SavingsProgress(position: p, code: code),
+              SavingsProgress(position: p, currency: currency),
               if (p.isDipping) ...[
                 const SizedBox(height: AppSpacing.smd),
                 SavingsDipWarning(
                   shortfallMinor: -p.freeToSpendMinor,
-                  code: code,
+                  currency: currency,
                 ),
               ],
               const SizedBox(height: AppSpacing.mdl),
@@ -119,9 +119,9 @@ class _Body extends ConsumerWidget {
                   Expanded(
                     child: StatTile(
                       label: 'Holding',
-                      value: Money.format(p.positionMinor, code: code),
+                      value: Money.format(p.positionMinor, currency),
                       caption: p.countedReceivablesMinor > 0
-                          ? 'incl. ${Money.format(p.countedReceivablesMinor, code: code)} lent'
+                          ? 'incl. ${Money.format(p.countedReceivablesMinor, currency)} lent'
                           : null,
                     ),
                   ),
@@ -130,7 +130,7 @@ class _Body extends ConsumerWidget {
                     child: StatTile(
                       label: 'Target',
                       value: p.hasTarget
-                          ? Money.format(p.targetMinor, code: code)
+                          ? Money.format(p.targetMinor, currency)
                           : 'Not set',
                     ),
                   ),
@@ -140,15 +140,19 @@ class _Body extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.smd),
-        _PeriodCard(window: window, label: filter.label(now), code: code),
+        _PeriodCard(
+          window: window,
+          label: filter.label(now),
+          currency: currency,
+        ),
         const SizedBox(height: AppSpacing.lg),
         SectionHeader(
           title: 'Money lent out',
           subtitle: loans.isEmpty
               ? null
-              : 'Counted ${Money.format(p.countedReceivablesMinor, code: code)} · '
+              : 'Counted ${Money.format(p.countedReceivablesMinor, currency)} · '
                     'not counted '
-                    '${Money.format(p.uncountedReceivablesMinor, code: code)}. '
+                    '${Money.format(p.uncountedReceivablesMinor, currency)}. '
                     'Switch one on when you are only passing it through '
                     'for someone.',
         ),
@@ -171,7 +175,7 @@ class _Body extends ConsumerWidget {
               for (final person in loans)
                 _PersonLoans(
                   person: person,
-                  code: code,
+                  currency: currency,
                   onSetAll: (v) => ref
                       .read(appDataProvider.notifier)
                       .setReceivablesCountAsSavings(person.txnIds, v),
@@ -194,12 +198,12 @@ class _PeriodCard extends StatelessWidget {
   const _PeriodCard({
     required this.window,
     required this.label,
-    required this.code,
+    required this.currency,
   });
 
   final SavingsPeriod window;
   final String label;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -220,7 +224,7 @@ class _PeriodCard extends StatelessWidget {
               Expanded(
                 child: StatTile(
                   label: 'Carried in',
-                  value: Money.format(window.carriedInMinor, code: code),
+                  value: Money.format(window.carriedInMinor, currency),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -229,7 +233,7 @@ class _PeriodCard extends StatelessWidget {
                   label: 'Change',
                   value:
                       '${up ? '+' : '−'}'
-                      '${Money.format(window.changeMinor.abs(), code: code)}',
+                      '${Money.format(window.changeMinor.abs(), currency)}',
                   valueColor: up ? c.positive : c.warning,
                 ),
               ),
@@ -237,7 +241,7 @@ class _PeriodCard extends StatelessWidget {
               Expanded(
                 child: StatTile(
                   label: 'At end',
-                  value: Money.format(window.closingMinor, code: code),
+                  value: Money.format(window.closingMinor, currency),
                 ),
               ),
             ],
@@ -254,14 +258,14 @@ class _PeriodCard extends StatelessWidget {
 class _PersonLoans extends StatelessWidget {
   const _PersonLoans({
     required this.person,
-    required this.code,
+    required this.currency,
     required this.onSetAll,
     required this.onSetOne,
     required this.onOpen,
   });
 
   final PersonLoans person;
-  final String code;
+  final Currency currency;
   final ValueChanged<bool> onSetAll;
   final void Function(DebtEntry loan, bool counts) onSetOne;
   final ValueChanged<DebtEntry> onOpen;
@@ -282,7 +286,7 @@ class _PersonLoans extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 140),
             child: AmountText(
               person.outstandingMinor,
-              code: code,
+              currency: currency,
               style: AppTextStyles.number,
               alignment: AlignmentDirectional.centerEnd,
             ),
@@ -304,7 +308,7 @@ class _PersonLoans extends StatelessWidget {
         for (final loan in person.entries)
           _LoanRow(
             entry: loan,
-            code: code,
+            currency: currency,
             onChanged: (v) => onSetOne(loan, v),
             onOpen: () => onOpen(loan),
           ),
@@ -318,13 +322,13 @@ class _PersonLoans extends StatelessWidget {
 class _LoanRow extends StatelessWidget {
   const _LoanRow({
     required this.entry,
-    required this.code,
+    required this.currency,
     required this.onChanged,
     required this.onOpen,
   });
 
   final DebtEntry entry;
-  final String code;
+  final Currency currency;
   final ValueChanged<bool> onChanged;
   final VoidCallback onOpen;
 
@@ -342,7 +346,7 @@ class _LoanRow extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 140),
             child: AmountText(
               entry.outstandingMinor,
-              code: code,
+              currency: currency,
               style: AppTextStyles.number,
               alignment: AlignmentDirectional.centerEnd,
             ),

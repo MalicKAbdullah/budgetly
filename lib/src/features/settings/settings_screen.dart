@@ -14,12 +14,16 @@ import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/store_build.dart';
 import 'package:budgetly/src/features/backup/backup_codec.dart';
 import 'package:budgetly/src/features/backup/restore_dialogs.dart';
+import 'package:budgetly/src/features/capture/sms_parser.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final currency = ref.watch(
+      appDataProvider.select((a) => a.valueOrNull?.currency),
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -38,6 +42,16 @@ class SettingsScreen extends ConsumerWidget {
           const _Section('Money'),
           RowGroup(
             children: [
+              SettingsTile(
+                icon: Icons.payments_outlined,
+                title: 'Currency',
+                subtitle: currency == null
+                    ? null
+                    : '${currency.name} (${currency.code})',
+                onTap: currency == null
+                    ? null
+                    : () => context.push('/currency'),
+              ),
               SettingsTile(
                 icon: Icons.account_balance_wallet_outlined,
                 title: 'Accounts',
@@ -65,7 +79,9 @@ class SettingsScreen extends ConsumerWidget {
               SettingsTile(
                 icon: Icons.sms_outlined,
                 title: 'Captured transactions',
-                subtitle: 'Review bank/wallet alerts and history',
+                subtitle: currency == null || SmsParser.supports(currency)
+                    ? 'Review bank/wallet alerts and history'
+                    : 'History only: alerts are read in PKR',
                 onTap: () => context.push('/capture'),
               ),
             ],
@@ -131,6 +147,8 @@ class SettingsScreen extends ConsumerWidget {
         context,
         accountCount: data.accounts.length,
         txnCount: data.txns.length,
+        currency: data.currency,
+        currentCurrency: ref.read(appDataProvider).requireValue.currency,
       );
       if (confirm) {
         await ref.read(appDataProvider.notifier).importBackup(data);
@@ -195,6 +213,20 @@ class _AutoCaptureTileState extends ConsumerState<_AutoCaptureTile>
   Widget build(BuildContext context) {
     if (!ref.read(captureServiceProvider).supported) {
       return const SizedBox.shrink();
+    }
+    final currency = ref.watch(
+      appDataProvider.select((a) => a.valueOrNull?.currency),
+    );
+    if (currency == null) return const SizedBox.shrink();
+    if (!SmsParser.supports(currency)) {
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.smd),
+        child: AppBanner(
+          icon: Icons.notifications_off_outlined,
+          title: 'Auto-capture is not available',
+          message: SmsParser.unsupportedReason(currency),
+        ),
+      );
     }
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.smd),
@@ -378,7 +410,7 @@ class _About extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 320),
           child: Text(
-            'Offline and private. Your data is encrypted on this device; '
+            'Offline and private. Your records are encrypted on this device; '
             'backups are encrypted with your passphrase before they ever '
             'reach a folder or Drive.',
             textAlign: TextAlign.center,

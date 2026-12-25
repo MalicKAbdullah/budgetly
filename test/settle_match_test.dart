@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
@@ -39,6 +40,7 @@ const _people = [
 ];
 
 AppData _data() => AppData(
+  currency: Currencies.pkr,
   people: _people,
   txns: [
     _split('t1', 'ahmed', 500000),
@@ -96,6 +98,7 @@ void main() {
 
     test('names match whole words only, never an initial', () {
       final data = AppData(
+        currency: Currencies.pkr,
         people: const [Person(id: 'al', name: 'Al Sara')],
         txns: [_split('t', 'al', 100)],
       );
@@ -108,6 +111,7 @@ void main() {
     test('a person already square is not offered', () {
       final data = _data();
       final settled = AppData(
+        currency: Currencies.pkr,
         people: data.people,
         txns: [
           ...data.txns,
@@ -134,8 +138,11 @@ void main() {
     SettleSuggestion pick(AppData data, TxnType type, String name) =>
         _suggest(data, type, null).firstWhere((s) => s.position.name == name);
 
-    AppData withTxns(AppData data, List<Txn> txns) =>
-        AppData(people: data.people, txns: [...data.txns, ...txns]);
+    AppData withTxns(AppData data, List<Txn> txns) => AppData(
+      currency: Currencies.pkr,
+      people: data.people,
+      txns: [...data.txns, ...txns],
+    );
 
     test('an exact repayment clears the person off the open list', () {
       final data = _data();

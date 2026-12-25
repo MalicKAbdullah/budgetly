@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:budgetly/src/core/logic/balances.dart';
 import 'package:budgetly/src/core/models/account.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:uuid/uuid.dart';
@@ -20,7 +20,10 @@ class AccountsScreen extends ConsumerWidget {
     final result = await Navigator.of(context).push<Account>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => _AccountForm(existing: existing),
+        builder: (_) => _AccountForm(
+          existing: existing,
+          currency: ref.read(appDataProvider).requireValue.currency,
+        ),
       ),
     );
     if (result != null) {
@@ -110,7 +113,7 @@ class AccountsScreen extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.smd),
                       AmountText(
                         Balances.netWorthMinor(data!),
-                        code: data.currencyCode,
+                        currency: data.currency,
                         style: AppTextStyles.display,
                       ),
                       const SizedBox(height: AppSpacing.xs),
@@ -145,7 +148,7 @@ class AccountsScreen extends ConsumerWidget {
                           constraints: const BoxConstraints(maxWidth: 150),
                           child: AmountText(
                             Balances.accountBalanceMinor(data, a.id),
-                            code: data.currencyCode,
+                            currency: data.currency,
                             style: AppTextStyles.number,
                             color: a.archived ? c.textTertiary : null,
                             alignment: AlignmentDirectional.centerEnd,
@@ -171,8 +174,9 @@ IconData accountIcon(AccountType type) => switch (type) {
 };
 
 class _AccountForm extends StatefulWidget {
-  const _AccountForm({this.existing});
+  const _AccountForm({required this.currency, this.existing});
   final Account? existing;
+  final Currency currency;
 
   @override
   State<_AccountForm> createState() => _AccountFormState();
@@ -192,9 +196,7 @@ class _AccountFormState extends State<_AccountForm> {
     _opening = TextEditingController(
       text: e == null || e.openingBalanceMinor == 0
           ? ''
-          : (e.openingBalanceMinor / 100).toStringAsFixed(
-              e.openingBalanceMinor % 100 == 0 ? 0 : 2,
-            ),
+          : Money.toInput(e.openingBalanceMinor, widget.currency),
     );
     _type = e?.type ?? AccountType.cash;
     _archived = e?.archived ?? false;
@@ -210,7 +212,9 @@ class _AccountFormState extends State<_AccountForm> {
   void _submit() {
     final name = _name.text.trim();
     if (name.isEmpty) return;
-    final opening = Money.parse(_opening.text) ?? 0;
+    // The field says what is wrong with it; a blank one means zero.
+    if (Money.inputError(_opening.text, widget.currency) != null) return;
+    final opening = Money.parse(_opening.text, widget.currency) ?? 0;
     final e = widget.existing;
     final account = e == null
         ? Account(
@@ -264,7 +268,13 @@ class _AccountFormState extends State<_AccountForm> {
           AppTextField(
             controller: _opening,
             label: 'Opening balance',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            prefixText: Money.prefix(widget.currency),
+            suffixText: Money.suffix(widget.currency),
+            errorText: Money.inputError(_opening.text, widget.currency),
+            onChanged: (_) => setState(() {}),
+            keyboardType: TextInputType.numberWithOptions(
+              decimal: widget.currency.digits > 0,
+            ),
           ),
           if (widget.existing != null) ...[
             const SizedBox(height: AppSpacing.sm),

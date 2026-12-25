@@ -3,7 +3,7 @@ import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/logic/settle_match.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 
 /// "Settles a balance?" — the people a transaction could square up with, most
 /// likely first. Tapping a person selects them; tapping again clears it. The
@@ -13,7 +13,7 @@ class SettleSuggestionPicker extends StatefulWidget {
     required this.suggestions,
     required this.selectedKey,
     required this.amountMinor,
-    required this.code,
+    required this.currency,
     required this.onChanged,
     super.key,
   });
@@ -25,21 +25,25 @@ class SettleSuggestionPicker extends StatefulWidget {
   /// The [PersonPosition.key] of the chosen person, or null for none.
   final String? selectedKey;
   final int? amountMinor;
-  final String code;
+  final Currency currency;
   final ValueChanged<SettleSuggestion?> onChanged;
 
   /// What saving does to the chosen balance, in the owner's words.
-  static String outcomeText(SettleSuggestion s, int amountMinor, String code) {
+  static String outcomeText(
+    SettleSuggestion s,
+    int amountMinor,
+    Currency currency,
+  ) {
     final name = s.position.name;
     final open = s.openMinor;
     if (amountMinor == open) return "Clears $name's balance.";
     if (amountMinor < open) {
-      final left = Money.format(open - amountMinor, code: code);
+      final left = Money.format(open - amountMinor, currency);
       return s.kind == DebtKind.owedToYou
           ? '$name will still owe you $left.'
           : 'You will still owe $name $left.';
     }
-    final excess = Money.format(amountMinor - open, code: code);
+    final excess = Money.format(amountMinor - open, currency);
     return "Clears $name's balance; the other $excess is recorded as "
         '${s.kind == DebtKind.owedToYou ? 'income' : 'spending'}.';
   }
@@ -88,7 +92,7 @@ class _SettleSuggestionPickerState extends State<SettleSuggestionPicker> {
         for (final s in shown)
           _SuggestionTile(
             s: s,
-            code: widget.code,
+            currency: widget.currency,
             selected: s.position.key == widget.selectedKey,
             onTap: () => widget.onChanged(
               s.position.key == widget.selectedKey ? null : s,
@@ -114,7 +118,7 @@ class _SettleSuggestionPickerState extends State<SettleSuggestionPicker> {
                   SettleSuggestionPicker.outcomeText(
                     all[selectedIndex],
                     widget.amountMinor!,
-                    widget.code,
+                    widget.currency,
                   ),
                   style: AppTextStyles.bodySmall.copyWith(color: c.textPrimary),
                 ),
@@ -130,13 +134,13 @@ class _SettleSuggestionPickerState extends State<SettleSuggestionPicker> {
 class _SuggestionTile extends StatelessWidget {
   const _SuggestionTile({
     required this.s,
-    required this.code,
+    required this.currency,
     required this.selected,
     required this.onTap,
   });
 
   final SettleSuggestion s;
-  final String code;
+  final Currency currency;
   final bool selected;
   final VoidCallback onTap;
 
@@ -210,8 +214,8 @@ class _SuggestionTile extends StatelessWidget {
                           ),
                           Text(
                             owed
-                                ? 'Owes you ${Money.format(s.openMinor, code: code)}'
-                                : 'You owe ${Money.format(s.openMinor, code: code)}',
+                                ? 'Owes you ${Money.format(s.openMinor, currency)}'
+                                : 'You owe ${Money.format(s.openMinor, currency)}',
                             style: AppTextStyles.bodySmall.copyWith(
                               color: c.textSecondary,
                               fontFeatures: const [

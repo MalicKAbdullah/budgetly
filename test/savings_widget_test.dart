@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'dart:typed_data';
 
 import 'package:core_storage/core_storage.dart';
@@ -81,6 +82,7 @@ void main() {
   );
 
   final seed = AppData(
+    currency: Currencies.pkr,
     accounts: [bank],
     categories: [pot, food],
     txns: [expense('put-away', 'pot', 500000), expense('shop', 'food', 300000)],

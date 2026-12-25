@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 // Benchmarks print their numbers; CI only checks loose sanity.
 // ignore_for_file: avoid_print
 
@@ -76,7 +77,7 @@ void main() {
                   child: TxnDayHeader(
                     day: day.day,
                     spentMinor: day.spentMinor,
-                    code: 'PKR',
+                    currency: Currencies.pkr,
                   ),
                 ),
                 SliverPadding(
@@ -151,7 +152,11 @@ List<Widget> _eagerSlivers(
       SliverMainAxisGroup(
         slivers: [
           PinnedHeaderSliver(
-            child: TxnDayHeader(day: day, spentMinor: spent, code: 'PKR'),
+            child: TxnDayHeader(
+              day: day,
+              spentMinor: spent,
+              currency: Currencies.pkr,
+            ),
           ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),

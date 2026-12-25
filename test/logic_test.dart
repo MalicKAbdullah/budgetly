@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/balances.dart';
@@ -12,6 +13,7 @@ void main() {
   final lastMonth = DateTime(2026, 6, 15);
 
   final data = AppData(
+    currency: Currencies.pkr,
     accounts: [
       Account(
         id: 'cash',

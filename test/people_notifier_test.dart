@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'dart:typed_data';
 
 import 'package:core_storage/core_storage.dart';
@@ -66,6 +67,7 @@ void main() {
   test('a vault of typed names is migrated on open', () async {
     final container = await loaded(
       AppData(
+        currency: Currencies.pkr,
         txns: [
           Txn(
             id: 'dinner',
@@ -88,7 +90,7 @@ void main() {
   });
 
   test('adding a name that already exists reuses the person', () async {
-    final container = await loaded(const AppData());
+    final container = await loaded(const AppData(currency: Currencies.pkr));
     final notifier = container.read(appDataProvider.notifier);
     final first = await notifier.addPerson('Ali');
     final again = await notifier.addPerson('  ali ');
@@ -99,6 +101,7 @@ void main() {
   test('renaming carries through to the transactions', () async {
     final container = await loaded(
       AppData(
+        currency: Currencies.pkr,
         people: const [Person(id: 'p1', name: 'Ali')],
         txns: [
           Txn(
@@ -127,6 +130,7 @@ void main() {
   test('a person still on a transaction cannot be deleted', () async {
     final container = await loaded(
       AppData(
+        currency: Currencies.pkr,
         people: const [
           Person(id: 'p1', name: 'Ali'),
           Person(id: 'p2', name: 'Sara'),
@@ -159,6 +163,7 @@ void main() {
     () async {
       final container = await loaded(
         AppData(
+          currency: Currencies.pkr,
           people: const [Person(id: 'p1', name: 'Ali')],
           txns: [
             Txn(

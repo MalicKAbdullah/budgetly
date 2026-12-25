@@ -10,12 +10,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:budgetly/src/app.dart';
 import 'package:budgetly/src/core/data/period_filter_store.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/providers.dart';
+import 'package:budgetly/src/core/storage/vault_file.dart';
 import 'package:budgetly/src/features/notifications/budget_notifier.dart';
 
 Future<void> main() async {
   final startup = Stopwatch()..start();
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  // The activity restarts when the phone's locale changes, so this holds for
+  // the life of the engine.
+  Money.useLocale(binding.platformDispatcher.locale.toLanguageTag());
 
   // One bulk secure-storage read serves every launch read (lock flags, date
   // filter, data key, preferences). Budgetly is the only writer of its keys
@@ -34,6 +39,7 @@ Future<void> main() async {
   // The date window the owner last chose, so every screen opens on it.
   final periodFilter = await PeriodFilterStore.read(storage);
   final appearance = await AppearanceController.load();
+  final needsOnboarding = !await LocalVaultFile().exists();
   developer.log(
     'secure storage ready ${startup.elapsedMilliseconds} ms',
     name: 'budgetly.startup',
@@ -53,6 +59,7 @@ Future<void> main() async {
         deviceAuthProvider.overrideWithValue(LocalAuthDeviceAuth()),
         appLockEnabledOnLaunchProvider.overrideWithValue(lockEnabled),
         appLockBiometricOnLaunchProvider.overrideWithValue(biometricEnabled),
+        needsOnboardingOnLaunchProvider.overrideWithValue(needsOnboarding),
         periodFilterOnLaunchProvider.overrideWithValue(periodFilter),
         appearanceProvider.overrideWithValue(appearance),
         notifyProvider.overrideWithValue(notify),

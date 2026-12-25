@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
 import 'package:budgetly/src/core/models/category.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/widgets/category_visual.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 import 'package:budgetly/src/core/widgets/progress_bar.dart';
@@ -16,11 +16,11 @@ class BudgetsScreen extends ConsumerWidget {
   const BudgetsScreen({super.key});
 
   Future<void> _edit(BuildContext context, WidgetRef ref, Category? c) async {
-    final code = ref.read(appDataProvider).valueOrNull?.currencyCode ?? 'PKR';
+    final currency = ref.read(appDataProvider).requireValue.currency;
     final result = await Navigator.of(context).push<Category>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => _CategoryForm(existing: c, code: code),
+        builder: (_) => _CategoryForm(existing: c, currency: currency),
       ),
     );
     if (result != null) {
@@ -31,15 +31,14 @@ class BudgetsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(appDataProvider).valueOrNull;
-    final code = data?.currencyCode ?? 'PKR';
+    if (data == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final currency = data.currency;
     final now = DateTime.now();
     final month = DateTime(now.year, now.month);
-    final rows = data == null
-        ? <CategorySpend>[]
-        : Budgets.byCategory(data, month);
-    final uncategorized = data == null
-        ? 0
-        : Budgets.uncategorizedSpentMinor(data, month);
+    final rows = Budgets.byCategory(data, month);
+    final uncategorized = Budgets.uncategorizedSpentMinor(data, month);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Budgets')),
@@ -71,7 +70,7 @@ class BudgetsScreen extends ConsumerWidget {
                 _MonthHero(
                   rows: rows,
                   uncategorizedMinor: uncategorized,
-                  code: code,
+                  currency: currency,
                   now: now,
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -84,15 +83,15 @@ class BudgetsScreen extends ConsumerWidget {
                     for (final c in rows)
                       _BudgetRow(
                         spend: c,
-                        code: code,
+                        currency: currency,
                         pace: _monthPace(now),
                         effect:
-                            data?.categoryById(c.categoryId)?.savingsEffect ??
+                            data.categoryById(c.categoryId)?.savingsEffect ??
                             SavingsEffect.none,
                         onTap: () => _edit(
                           context,
                           ref,
-                          data!.categories.firstWhere(
+                          data.categories.firstWhere(
                             (x) => x.id == c.categoryId,
                           ),
                         ),
@@ -106,7 +105,7 @@ class BudgetsScreen extends ConsumerWidget {
                         title: 'Uncategorized',
                         trailing: AmountText(
                           uncategorized,
-                          code: code,
+                          currency: currency,
                           style: AppTextStyles.number,
                           alignment: AlignmentDirectional.centerEnd,
                         ),
@@ -131,13 +130,13 @@ class _MonthHero extends StatelessWidget {
   const _MonthHero({
     required this.rows,
     required this.uncategorizedMinor,
-    required this.code,
+    required this.currency,
     required this.now,
   });
 
   final List<CategorySpend> rows;
   final int uncategorizedMinor;
-  final String code;
+  final Currency currency;
   final DateTime now;
 
   @override
@@ -174,12 +173,16 @@ class _MonthHero extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.smd),
-          AmountText(spentMinor, code: code, style: AppTextStyles.display),
+          AmountText(
+            spentMinor,
+            currency: currency,
+            style: AppTextStyles.display,
+          ),
           if (budgetMinor > 0) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
-              '${Money.format(spentInBudgeted, code: code)} of '
-              '${Money.format(budgetMinor, code: code)} budgeted',
+              '${Money.format(spentInBudgeted, currency)} of '
+              '${Money.format(budgetMinor, currency)} budgeted',
               style: AppTextStyles.bodyMedium.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: AppSpacing.mdl),
@@ -193,7 +196,7 @@ class _MonthHero extends StatelessWidget {
                 Expanded(
                   child: StatTile(
                     label: left >= 0 ? 'Left to spend' : 'Over budget',
-                    value: Money.format(left.abs(), code: code),
+                    value: Money.format(left.abs(), currency),
                     valueColor: left < 0 ? c.negative : null,
                   ),
                 ),
@@ -220,7 +223,7 @@ class _MonthHero extends StatelessWidget {
 class _BudgetRow extends StatelessWidget {
   const _BudgetRow({
     required this.spend,
-    required this.code,
+    required this.currency,
     required this.pace,
     required this.effect,
     required this.onTap,
@@ -228,7 +231,7 @@ class _BudgetRow extends StatelessWidget {
   });
 
   final CategorySpend spend;
-  final String code;
+  final Currency currency;
   final double pace;
   final SavingsEffect effect;
   final VoidCallback onTap;
@@ -240,8 +243,8 @@ class _BudgetRow extends StatelessWidget {
     final status = !spend.hasBudget
         ? 'No budget set'
         : spend.overBudget
-        ? '${Money.format(-spend.remainingMinor, code: code)} over'
-        : '${Money.format(spend.remainingMinor, code: code)} left';
+        ? '${Money.format(-spend.remainingMinor, currency)} over'
+        : '${Money.format(spend.remainingMinor, currency)} left';
     final badge = switch (effect) {
       SavingsEffect.none => null,
       SavingsEffect.addsToSavings => 'Adds to savings',
@@ -289,7 +292,7 @@ class _BudgetRow extends StatelessWidget {
                           alignment: AlignmentDirectional.centerEnd,
                           child: AmountText(
                             spend.spentMinor,
-                            code: code,
+                            currency: currency,
                             style: AppTextStyles.number,
                             color: spend.overBudget ? c.negative : null,
                             alignment: AlignmentDirectional.centerEnd,
@@ -316,7 +319,7 @@ class _BudgetRow extends StatelessWidget {
                       if (spend.hasBudget) ...[
                         const SizedBox(width: AppSpacing.sm),
                         Text(
-                          'of ${Money.format(spend.budgetMinor, code: code)}',
+                          'of ${Money.format(spend.budgetMinor, currency)}',
                           style: AppTextStyles.bodySmall.copyWith(
                             color: c.textTertiary,
                           ),
@@ -342,9 +345,9 @@ class _BudgetRow extends StatelessWidget {
 }
 
 class _CategoryForm extends StatefulWidget {
-  const _CategoryForm({required this.code, this.existing});
+  const _CategoryForm({required this.currency, this.existing});
   final Category? existing;
-  final String code;
+  final Currency currency;
 
   @override
   State<_CategoryForm> createState() => _CategoryFormState();
@@ -364,9 +367,7 @@ class _CategoryFormState extends State<_CategoryForm> {
     _budget = TextEditingController(
       text: e == null || e.monthlyBudgetMinor == 0
           ? ''
-          : (e.monthlyBudgetMinor / 100).toStringAsFixed(
-              e.monthlyBudgetMinor % 100 == 0 ? 0 : 2,
-            ),
+          : Money.toInput(e.monthlyBudgetMinor, widget.currency),
     );
   }
 
@@ -380,7 +381,9 @@ class _CategoryFormState extends State<_CategoryForm> {
   void _submit() {
     final name = _name.text.trim();
     if (name.isEmpty) return;
-    final budget = Money.parse(_budget.text) ?? 0;
+    // The field says what is wrong with it; a blank one means no budget.
+    if (Money.inputError(_budget.text, widget.currency) != null) return;
+    final budget = Money.parse(_budget.text, widget.currency) ?? 0;
     final e = widget.existing;
     final category = e == null
         ? Category(
@@ -424,9 +427,14 @@ class _CategoryFormState extends State<_CategoryForm> {
           AppTextField(
             controller: _budget,
             label: 'Monthly budget (optional)',
-            prefixText: Money.symbol(widget.code),
+            prefixText: Money.prefix(widget.currency),
+            suffixText: Money.suffix(widget.currency),
             helper: 'Leave blank to just track spending',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            errorText: Money.inputError(_budget.text, widget.currency),
+            onChanged: (_) => setState(() {}),
+            keyboardType: TextInputType.numberWithOptions(
+              decimal: widget.currency.digits > 0,
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(

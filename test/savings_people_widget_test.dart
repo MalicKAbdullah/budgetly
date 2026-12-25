@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/models/account.dart';
 import 'package:budgetly/src/core/models/person.dart';
@@ -32,6 +33,7 @@ void main() {
 
   // Ali owes Rs 100 + Rs 200 over two loans; Sara owes Rs 50.
   final seed = AppData(
+    currency: Currencies.pkr,
     accounts: [
       Account(
         id: 'cash',

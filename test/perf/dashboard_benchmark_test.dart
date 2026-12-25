@@ -100,7 +100,7 @@ void main() {
     rows['home widget: WidgetSnapshot.fromSummary'] = await medianMs(
       () async => WidgetSnapshot.fromSummary(
         summary,
-        code: data.currencyCode,
+        currency: data.currency,
         showAmounts: true,
       ),
       runs: 31,

@@ -1,19 +1,19 @@
 import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 
 /// Full-page editor for the amount that should be held back as savings.
 /// Pops the new target in minor units, or nothing when cancelled.
 class SavingsTargetScreen extends StatefulWidget {
   const SavingsTargetScreen({
     required this.initialMinor,
-    required this.code,
+    required this.currency,
     super.key,
   });
 
   final int initialMinor;
-  final String code;
+  final Currency currency;
 
   @override
   State<SavingsTargetScreen> createState() => _SavingsTargetScreenState();
@@ -21,7 +21,9 @@ class SavingsTargetScreen extends StatefulWidget {
 
 class _SavingsTargetScreenState extends State<SavingsTargetScreen> {
   late final TextEditingController _amount = TextEditingController(
-    text: widget.initialMinor == 0 ? '' : Money.toInput(widget.initialMinor),
+    text: widget.initialMinor == 0
+        ? ''
+        : Money.toInput(widget.initialMinor, widget.currency),
   );
   String? _error;
 
@@ -38,9 +40,9 @@ class _SavingsTargetScreenState extends State<SavingsTargetScreen> {
       Navigator.pop(context, 0);
       return;
     }
-    final minor = Money.parse(text);
+    final minor = Money.parse(text, widget.currency);
     if (minor == null) {
-      setState(() => _error = 'Enter a valid amount.');
+      setState(() => _error = Money.inputError(text, widget.currency));
       return;
     }
     Navigator.pop(context, minor);
@@ -65,10 +67,14 @@ class _SavingsTargetScreenState extends State<SavingsTargetScreen> {
             controller: _amount,
             autofocus: true,
             label: 'Target amount',
-            prefixText: Money.symbol(widget.code),
+            prefixText: Money.prefix(widget.currency),
+            suffixText: Money.suffix(widget.currency),
             helper: 'Leave blank for no target',
-            errorText: _error,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            errorText:
+                _error ?? Money.inputError(_amount.text, widget.currency),
+            keyboardType: TextInputType.numberWithOptions(
+              decimal: widget.currency.digits > 0,
+            ),
             textStyle: AppTextStyles.numberMedium,
             onChanged: (_) => setState(() => _error = null),
           ),

@@ -2,13 +2,13 @@ import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:budgetly/src/core/logic/savings.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 
 /// How the position sits against the target, in words.
-String savingsStandingLabel(SavingsPosition p, String code) {
+String savingsStandingLabel(SavingsPosition p, Currency currency) {
   if (!p.hasTarget) return 'No target set';
   if (p.freeToSpendMinor == 0) return 'Exactly on target';
-  final amount = Money.format(p.freeToSpendMinor.abs(), code: code);
+  final amount = Money.format(p.freeToSpendMinor.abs(), currency);
   return p.freeToSpendMinor > 0
       ? '$amount free to spend'
       : '$amount into your savings';
@@ -18,12 +18,12 @@ String savingsStandingLabel(SavingsPosition p, String code) {
 class SavingsProgress extends StatelessWidget {
   const SavingsProgress({
     required this.position,
-    required this.code,
+    required this.currency,
     super.key,
   });
 
   final SavingsPosition position;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +45,7 @@ class SavingsProgress extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                savingsStandingLabel(position, code),
+                savingsStandingLabel(position, currency),
                 style: AppTextStyles.bodySmall.copyWith(
                   color: barColor,
                   fontWeight: FontWeight.w600,
@@ -56,7 +56,7 @@ class SavingsProgress extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.sm),
             Text(
-              'Target ${Money.format(position.targetMinor, code: code)}',
+              'Target ${Money.format(position.targetMinor, currency)}',
               style: AppTextStyles.bodySmall.copyWith(color: c.textSecondary),
             ),
           ],
@@ -70,12 +70,12 @@ class SavingsProgress extends StatelessWidget {
 class SavingsDipWarning extends StatelessWidget {
   const SavingsDipWarning({
     required this.shortfallMinor,
-    required this.code,
+    required this.currency,
     super.key,
   });
 
   final int shortfallMinor;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +94,7 @@ class SavingsDipWarning extends StatelessWidget {
           const SizedBox(width: AppSpacing.smd),
           Expanded(
             child: Text(
-              'You are ${Money.format(shortfallMinor, code: code)} into your '
+              'You are ${Money.format(shortfallMinor, currency)} into your '
               'savings — you hold less than your target.',
               style: AppTextStyles.bodySmall.copyWith(color: c.textPrimary),
             ),

@@ -1,0 +1,3 @@
+Choose your currency: every world currency, with the right decimals. Changing it relabels your amounts and does not convert them.
+Bank alerts waiting to be added are now stored encrypted, and none are lost if one arrives while the app is saving.
+Android's automatic backup is off.

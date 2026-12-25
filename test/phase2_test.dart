@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
@@ -24,13 +25,13 @@ void main() {
     );
 
     test('own share is what counts as spend', () {
-      final data = AppData(txns: [dinner]);
+      final data = AppData(currency: Currencies.pkr, txns: [dinner]);
       expect(dinner.ownShareMinor, 2000);
       expect(Budgets.totalSpentInMonthMinor(data, month), 2000);
     });
 
     test('outstanding is the full reimbursable until repaid', () {
-      final data = AppData(txns: [dinner]);
+      final data = AppData(currency: Currencies.pkr, txns: [dinner]);
       expect(PeopleLedger.totalOwedToYouMinor(data), 4000);
       expect(PeopleLedger.openPositions(data).length, 1);
     });
@@ -45,7 +46,7 @@ void main() {
         reimbursesTxnId: 'dinner',
         createdAt: created,
       );
-      final data = AppData(txns: [dinner, repay]);
+      final data = AppData(currency: Currencies.pkr, txns: [dinner, repay]);
       expect(PeopleLedger.totalOwedToYouMinor(data), 0);
       expect(Budgets.totalIncomeInMonthMinor(data, month), 0);
     });

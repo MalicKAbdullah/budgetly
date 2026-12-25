@@ -5,7 +5,7 @@ import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
 import 'package:budgetly/src/core/logic/flow.dart';
 import 'package:budgetly/src/core/models/account.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/widgets/category_visual.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 import 'package:budgetly/src/core/widgets/progress_bar.dart';
@@ -16,14 +16,14 @@ class SummaryCard extends StatelessWidget {
   const SummaryCard({
     required this.spentMinor,
     required this.incomeMinor,
-    required this.code,
+    required this.currency,
     this.onTap,
     super.key,
   });
 
   final int spentMinor;
   final int incomeMinor;
-  final String code;
+  final Currency currency;
   final VoidCallback? onTap;
 
   @override
@@ -44,9 +44,10 @@ class SummaryCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           _CountUp(
             minor: net,
+            minorPerUnit: currency.minorPerUnit,
             builder: (v) => AmountText(
               v,
-              code: code,
+              currency: currency,
               style: AppTextStyles.numberLarge,
               tone: MoneyTone.signed,
               showPlus: true,
@@ -74,7 +75,7 @@ class SummaryCard extends StatelessWidget {
                 child: StatTile(
                   label: 'Spent',
                   dotColor: c.accent,
-                  value: Money.format(spentMinor, code: code),
+                  value: Money.format(spentMinor, currency),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -82,7 +83,7 @@ class SummaryCard extends StatelessWidget {
                 child: StatTile(
                   label: 'Income',
                   dotColor: c.border,
-                  value: Money.format(incomeMinor, code: code),
+                  value: Money.format(incomeMinor, currency),
                 ),
               ),
             ],
@@ -97,9 +98,14 @@ class SummaryCard extends StatelessWidget {
 /// sees the direction of the change. The first build shows the value as-is:
 /// counting up from zero on every app open would be noise, not information.
 class _CountUp extends StatelessWidget {
-  const _CountUp({required this.minor, required this.builder});
+  const _CountUp({
+    required this.minor,
+    required this.minorPerUnit,
+    required this.builder,
+  });
 
   final int minor;
+  final int minorPerUnit;
   final Widget Function(int minor) builder;
 
   @override
@@ -108,8 +114,9 @@ class _CountUp extends StatelessWidget {
       tween: IntTween(begin: minor, end: minor),
       duration: AppMotion.slow,
       curve: AppMotion.standard,
-      // Whole units while in flight, so passing cents don't flicker.
-      builder: (_, v, _) => builder(v == minor ? v : v ~/ 100 * 100),
+      // Whole units while in flight, so passing decimals don't flicker.
+      builder: (_, v, _) =>
+          builder(v == minor ? v : v ~/ minorPerUnit * minorPerUnit),
     );
   }
 }
@@ -124,7 +131,7 @@ class CategoryBreakdown extends StatelessWidget {
   const CategoryBreakdown({
     required this.data,
     required this.sorted,
-    required this.code,
+    required this.currency,
     required this.onSelect,
     super.key,
   });
@@ -134,7 +141,7 @@ class CategoryBreakdown extends StatelessWidget {
   /// Own-share spend per category id, biggest first
   /// ([DashboardFlow.spendByCategory]).
   final List<MapEntry<String, int>> sorted;
-  final String code;
+  final Currency currency;
 
   /// Called with the tapped row's category id (`''` = uncategorized).
   final ValueChanged<String> onSelect;
@@ -262,7 +269,7 @@ class CategoryBreakdown extends StatelessWidget {
                       Expanded(
                         flex: 2,
                         child: ValueText(
-                          Money.format(top[i].value, code: code),
+                          Money.format(top[i].value, currency),
                           style: AppTextStyles.numberSmall,
                           alignment: AlignmentDirectional.centerEnd,
                         ),
@@ -302,7 +309,7 @@ class AccountsCard extends StatelessWidget {
     required this.flows,
     required this.balances,
     required this.netWorthMinor,
-    required this.code,
+    required this.currency,
     this.onTap,
     super.key,
   });
@@ -313,7 +320,7 @@ class AccountsCard extends StatelessWidget {
   /// Current balance per account id.
   final Map<String, int> balances;
   final int netWorthMinor;
-  final String code;
+  final Currency currency;
   final VoidCallback? onTap;
 
   static IconData iconFor(AccountType type) => switch (type) {
@@ -350,7 +357,7 @@ class AccountsCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 AmountText(
                   netWorthMinor,
-                  code: code,
+                  currency: currency,
                   style: AppTextStyles.numberLarge,
                 ),
               ],
@@ -366,7 +373,7 @@ class AccountsCard extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 150),
                 child: AmountText(
                   balances[a.id]!,
-                  code: code,
+                  currency: currency,
                   style: AppTextStyles.number,
                   alignment: AlignmentDirectional.centerEnd,
                 ),
@@ -381,17 +388,17 @@ class AccountsCard extends StatelessWidget {
   String _flowLine(AccountFlow? f) {
     if (f == null || (f.inMinor == 0 && f.outMinor == 0)) return 'No movement';
     return [
-      if (f.inMinor > 0) 'In ${Money.format(f.inMinor, code: code)}',
-      if (f.outMinor > 0) 'Out ${Money.format(f.outMinor, code: code)}',
+      if (f.inMinor > 0) 'In ${Money.format(f.inMinor, currency)}',
+      if (f.outMinor > 0) 'Out ${Money.format(f.outMinor, currency)}',
     ].join(' · ');
   }
 }
 
 /// One category's month: spent against its budget, with what is left.
 class BudgetRow extends StatelessWidget {
-  const BudgetRow({required this.spend, required this.code, super.key});
+  const BudgetRow({required this.spend, required this.currency, super.key});
   final CategorySpend spend;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -431,7 +438,7 @@ class BudgetRow extends StatelessWidget {
                     Expanded(
                       flex: 3,
                       child: ValueText(
-                        Money.format(spend.spentMinor, code: code),
+                        Money.format(spend.spentMinor, currency),
                         style: AppTextStyles.number,
                         alignment: AlignmentDirectional.centerEnd,
                       ),
@@ -444,10 +451,10 @@ class BudgetRow extends StatelessWidget {
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     spend.overBudget
-                        ? '${Money.format(-left, code: code)} over · '
-                              'budget ${Money.format(spend.budgetMinor, code: code)}'
-                        : '${Money.format(left, code: code)} left of '
-                              '${Money.format(spend.budgetMinor, code: code)}',
+                        ? '${Money.format(-left, currency)} over · '
+                              'budget ${Money.format(spend.budgetMinor, currency)}'
+                        : '${Money.format(left, currency)} left of '
+                              '${Money.format(spend.budgetMinor, currency)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodySmall.copyWith(

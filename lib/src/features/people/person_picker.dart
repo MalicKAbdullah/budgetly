@@ -47,7 +47,7 @@ class _PersonPickerSheetState extends ConsumerState<_PersonPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(appDataProvider).valueOrNull ?? const AppData();
+    final data = ref.watch(appDataProvider).requireValue;
     final query = _name.text.trim().toLowerCase();
     final available = data.peopleByName
         .where((p) => !widget.exclude.contains(p.id))

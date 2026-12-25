@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'dart:typed_data';
 
 import 'package:core_storage/core_storage.dart';
@@ -52,16 +53,16 @@ class _NoCaptureService implements CaptureService {
   Future<bool> isEnabled() async => true;
 
   @override
+  Future<void> setAvailable(bool available) async {}
+
+  @override
   Future<void> openSettings() async {}
 
   @override
   Future<List<String>> getPending() async => const [];
 
   @override
-  Future<void> remove(String text) async {}
-
-  @override
-  Future<void> clear() async {}
+  Future<void> remove(List<String> saved) async {}
 }
 
 void main() {
@@ -122,6 +123,7 @@ void main() {
   }
 
   AppData seedWith(String rawText, {List<Account>? accounts}) => AppData(
+    currency: Currencies.pkr,
     accounts: accounts ?? [bank, cash],
     capturedNotices: [
       CapturedNotice(id: 'n1', rawText: rawText, capturedAt: now),

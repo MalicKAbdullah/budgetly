@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/models/account.dart';
@@ -13,6 +14,9 @@ import 'package:budgetly/src/features/statement/statement_pdf_service.dart';
 /// shape that section can take, so a null or a missing field surfaces here
 /// rather than when the owner taps Export.
 void main() {
+  // The statement loads its fallback font from the asset bundle.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   final created = DateTime(2026, 1, 1);
   final now = DateTime(2026, 7, 15);
 
@@ -48,6 +52,7 @@ void main() {
   );
 
   AppData vault({int target = 0, List<Txn> txns = const []}) => AppData(
+    currency: Currencies.pkr,
     accounts: [
       Account(
         id: 'bank',
@@ -149,6 +154,6 @@ void main() {
   });
 
   test('an empty vault still produces a statement', () async {
-    await buildsCleanly(const AppData());
+    await buildsCleanly(const AppData(currency: Currencies.pkr));
   });
 }

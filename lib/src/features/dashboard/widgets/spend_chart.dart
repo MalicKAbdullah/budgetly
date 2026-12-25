@@ -2,7 +2,7 @@ import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:budgetly/src/core/logic/flow.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 
 /// Spending over the selected window — one bar per bucket (a day, month or
@@ -13,7 +13,7 @@ class SpendChart extends StatelessWidget {
     required this.buckets,
     required this.title,
     required this.unit,
-    required this.code,
+    required this.currency,
     this.onTap,
     super.key,
   });
@@ -23,7 +23,7 @@ class SpendChart extends StatelessWidget {
 
   /// "per day", "per month": what one bar stands for, under the average.
   final String unit;
-  final String code;
+  final Currency currency;
   final VoidCallback? onTap;
 
   @override
@@ -49,7 +49,7 @@ class SpendChart extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           AmountText(
             buckets.fold(0, (s, b) => s + b.minor) ~/ buckets.length,
-            code: code,
+            currency: currency,
             style: AppTextStyles.numberMedium,
           ),
           const SizedBox(height: 2),
@@ -65,7 +65,7 @@ class SpendChart extends StatelessWidget {
                     child: Tooltip(
                       message:
                           '${buckets[i].label}: '
-                          '${Money.format(buckets[i].minor, code: code)}',
+                          '${Money.format(buckets[i].minor, currency)}',
                       triggerMode: TooltipTriggerMode.tap,
                       child: TweenAnimationBuilder<double>(
                         tween: Tween(end: buckets[i].minor / maxMinor),

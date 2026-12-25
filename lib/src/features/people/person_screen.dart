@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/widgets/txn_tile.dart';
@@ -22,7 +22,10 @@ class PersonScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(appDataProvider).valueOrNull ?? const AppData();
+    final data = ref.watch(appDataProvider).valueOrNull;
+    if (data == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final position = PeopleLedger.forKey(data, personKey);
     if (position == null) {
       return Scaffold(
@@ -30,7 +33,7 @@ class PersonScreen extends ConsumerWidget {
         body: const Center(child: Text('Nothing recorded with this person.')),
       );
     }
-    final code = data.currencyCode;
+    final currency = data.currency;
     final person = data.personById(position.personId);
 
     return Scaffold(
@@ -62,7 +65,7 @@ class PersonScreen extends ConsumerWidget {
           AppSpacing.xl,
         ),
         children: [
-          _NetCard(position: position, code: code),
+          _NetCard(position: position, currency: currency),
           const SizedBox(height: AppSpacing.lg),
           _Section(
             title: 'They owe you',
@@ -116,10 +119,10 @@ class PersonScreen extends ConsumerWidget {
 }
 
 class _NetCard extends StatelessWidget {
-  const _NetCard({required this.position, required this.code});
+  const _NetCard({required this.position, required this.currency});
 
   final PersonPosition position;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +166,7 @@ class _NetCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           AmountText(
             netMinor.abs(),
-            code: code,
+            currency: currency,
             style: AppTextStyles.numberLarge.copyWith(fontSize: 44),
             color: netMinor == 0 ? null : color,
           ),
@@ -176,14 +179,14 @@ class _NetCard extends StatelessWidget {
                 Expanded(
                   child: StatTile(
                     label: 'They owe you',
-                    value: Money.format(owed, code: code),
+                    value: Money.format(owed, currency),
                     dotColor: c.positive,
                   ),
                 ),
                 Expanded(
                   child: StatTile(
                     label: 'You owe them',
-                    value: Money.format(owe, code: code),
+                    value: Money.format(owe, currency),
                     dotColor: c.negative,
                   ),
                 ),
@@ -210,7 +213,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (entries.isEmpty) return const SizedBox.shrink();
-    final code = data.currencyCode;
+    final currency = data.currency;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: Column(
@@ -229,13 +232,13 @@ class _Section extends StatelessWidget {
                   title: _label(e),
                   subtitle:
                       '${DateFormat.MMMd().format(e.txn.date)} · '
-                      '${Money.format(e.originalMinor, code: code)} split'
-                      '${e.settledMinor > 0 ? ' · ${Money.format(e.settledMinor, code: code)} settled' : ''}',
+                      '${Money.format(e.originalMinor, currency)} split'
+                      '${e.settledMinor > 0 ? ' · ${Money.format(e.settledMinor, currency)} settled' : ''}',
                   trailing: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 132),
                     child: AmountText(
                       e.outstandingMinor,
-                      code: code,
+                      currency: currency,
                       style: AppTextStyles.number,
                       alignment: AlignmentDirectional.centerEnd,
                     ),

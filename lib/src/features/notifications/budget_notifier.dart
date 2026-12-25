@@ -1,6 +1,6 @@
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:core_notify/core_notify.dart';
 import 'package:core_storage/core_storage.dart';
 
@@ -47,7 +47,7 @@ class BudgetNotifier {
         .split(',')
         .where((s) => s.isNotEmpty)
         .toSet();
-    final code = data.currencyCode;
+    final currency = data.currency;
 
     for (final c in Budgets.byCategory(data, month)) {
       if (!c.hasBudget) continue;
@@ -70,8 +70,8 @@ class BudgetNotifier {
               ? '${c.name}: over budget'
               : '${c.name}: 80% of budget used',
           body:
-              '${Money.format(c.spentMinor, code: code)} of '
-              '${Money.format(c.budgetMinor, code: code)} this month.',
+              '${Money.format(c.spentMinor, currency)} of '
+              '${Money.format(c.budgetMinor, currency)} this month.',
           payload: 'budgets',
         ),
       );
@@ -93,15 +93,15 @@ class BudgetNotifier {
     final prev = DateTime(now.year, now.month - 1);
     final spent = Budgets.totalSpentInMonthMinor(data, prev);
     final income = Budgets.totalIncomeInMonthMinor(data, prev);
-    final code = data.currencyCode;
+    final currency = data.currency;
     await _notify.show(
       NotifyRequest(
         id: 900001,
         channelId: 'budget_summary',
         title: 'Last month in review',
         body:
-            'Spent ${Money.format(spent, code: code)} · '
-            'earned ${Money.format(income, code: code)}.',
+            'Spent ${Money.format(spent, currency)} · '
+            'earned ${Money.format(income, currency)}.',
         payload: 'dashboard',
       ),
     );

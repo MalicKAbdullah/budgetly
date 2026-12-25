@@ -2,7 +2,7 @@ import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:budgetly/src/core/models/category.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/features/capture/split_draft.dart';
 
 /// The split editor of the capture review sheet: who owes which part of the
@@ -14,7 +14,7 @@ class CaptureSplitSection extends StatelessWidget {
     required this.totalMinor,
     required this.categories,
     required this.nameFor,
-    required this.code,
+    required this.currency,
     required this.onAddPerson,
     required this.onChanged,
     super.key,
@@ -26,7 +26,7 @@ class CaptureSplitSection extends StatelessWidget {
   final int totalMinor;
   final List<Category> categories;
   final String Function(String personId) nameFor;
-  final String code;
+  final Currency currency;
 
   /// Opens the person picker; the sheet adds the result to [draft].
   final VoidCallback onAddPerson;
@@ -67,7 +67,7 @@ class CaptureSplitSection extends StatelessWidget {
             controller: draft.people[i].amount,
             percent: draft.input == PeopleInput.percent,
             resolvedMinor: amounts[i],
-            code: code,
+            currency: currency,
             onRemove: () => _edit(() => draft.removePerson(i)),
             onChanged: onChanged,
           ),
@@ -115,7 +115,7 @@ class CaptureSplitSection extends StatelessWidget {
             key: ObjectKey(draft.categories[i]),
             row: draft.categories[i],
             categories: categories,
-            code: code,
+            currency: currency,
             onFillRest: () => _edit(() => draft.fillRest(i, totalMinor)),
             onRemove: () => _edit(() => draft.removeCategory(i)),
             onChanged: onChanged,
@@ -135,7 +135,7 @@ class CaptureSplitSection extends StatelessWidget {
         SplitRemainderLine(
           owedBackMinor: amounts.fold(0, (s, a) => s + a),
           remainingMinor: remaining,
-          code: code,
+          currency: currency,
         ),
         // An unplaced amount is already said above; anything else that blocks
         // saving is said here.
@@ -174,7 +174,7 @@ class SplitPersonRow extends StatelessWidget {
     required this.controller,
     required this.percent,
     required this.resolvedMinor,
-    required this.code,
+    required this.currency,
     required this.onRemove,
     required this.onChanged,
     super.key,
@@ -184,7 +184,7 @@ class SplitPersonRow extends StatelessWidget {
   final TextEditingController controller;
   final bool percent;
   final int resolvedMinor;
-  final String code;
+  final Currency currency;
   final VoidCallback onRemove;
   final VoidCallback onChanged;
 
@@ -196,14 +196,20 @@ class SplitPersonRow extends StatelessWidget {
         Expanded(
           child: TextField(
             controller: controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: TextInputType.numberWithOptions(
+              decimal: percent || currency.digits > 0,
+            ),
             decoration: InputDecoration(
               labelText: name,
               prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
-              prefixText: percent ? null : Money.symbol(code),
-              suffixText: percent ? '%' : null,
+              prefixText: percent ? null : Money.prefix(currency),
+              suffixText: percent ? '%' : Money.suffix(currency),
+              errorText: percent
+                  ? Money.percentError(controller.text)
+                  : Money.inputError(controller.text, currency),
+              errorMaxLines: 3,
               helperText: percent
-                  ? Money.format(resolvedMinor, code: code)
+                  ? Money.format(resolvedMinor, currency)
                   : null,
               isDense: true,
             ),
@@ -225,7 +231,7 @@ class SplitCategoryRow extends StatelessWidget {
   const SplitCategoryRow({
     required this.row,
     required this.categories,
-    required this.code,
+    required this.currency,
     required this.onFillRest,
     required this.onRemove,
     required this.onChanged,
@@ -234,7 +240,7 @@ class SplitCategoryRow extends StatelessWidget {
 
   final CategoryRow row;
   final List<Category> categories;
-  final String code;
+  final Currency currency;
   final VoidCallback onFillRest;
   final VoidCallback onRemove;
   final VoidCallback onChanged;
@@ -280,12 +286,15 @@ class SplitCategoryRow extends StatelessWidget {
             Expanded(
               child: TextField(
                 controller: row.amount,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+                keyboardType: TextInputType.numberWithOptions(
+                  decimal: currency.digits > 0,
                 ),
                 decoration: InputDecoration(
                   labelText: 'Amount',
-                  prefixText: Money.symbol(code),
+                  prefixText: Money.prefix(currency),
+                  suffixText: Money.suffix(currency),
+                  errorText: Money.inputError(row.amount.text, currency),
+                  errorMaxLines: 3,
                 ),
                 onChanged: (_) => onChanged(),
               ),
@@ -308,18 +317,18 @@ class SplitRemainderLine extends StatelessWidget {
   const SplitRemainderLine({
     required this.owedBackMinor,
     required this.remainingMinor,
-    required this.code,
+    required this.currency,
     super.key,
   });
 
   final int owedBackMinor;
   final int remainingMinor;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
     final c = SuiteColors.of(context);
-    final left = Money.format(remainingMinor.abs(), code: code);
+    final left = Money.format(remainingMinor.abs(), currency);
     final done = remainingMinor == 0;
     final line = switch (remainingMinor) {
       0 => 'Fully assigned.',
@@ -346,7 +355,7 @@ class SplitRemainderLine extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Owed back to you: ${Money.format(owedBackMinor, code: code)}',
+                  'Owed back to you: ${Money.format(owedBackMinor, currency)}',
                   style: AppTextStyles.labelStrong.copyWith(
                     color: c.textPrimary,
                     fontFeatures: const [FontFeature.tabularFigures()],

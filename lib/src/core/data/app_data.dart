@@ -5,6 +5,7 @@ import 'package:budgetly/src/core/models/category.dart';
 import 'package:budgetly/src/core/models/person.dart';
 import 'package:budgetly/src/core/models/recurring_template.dart';
 import 'package:budgetly/src/core/models/txn.dart';
+import 'package:budgetly/src/core/money/currency.dart';
 
 /// The entire app state as one immutable snapshot — serialized to JSON,
 /// encrypted, and written as a single file on every mutation (mirrors the
@@ -15,7 +16,7 @@ import 'package:budgetly/src/core/models/txn.dart';
 @immutable
 final class AppData {
   const AppData({
-    this.currencyCode = 'PKR',
+    required this.currency,
     this.accounts = const <Account>[],
     this.categories = const <Category>[],
     this.txns = const <Txn>[],
@@ -26,7 +27,10 @@ final class AppData {
   });
 
   factory AppData.fromJson(Map<String, dynamic> json) => AppData(
-    currencyCode: json['currencyCode'] as String? ?? 'PKR',
+    // Data written without a currency is in rupees.
+    currency: json['currencyCode'] == null
+        ? Currencies.pkr
+        : Currencies.byCode(json['currencyCode'] as String),
     accounts: (json['accounts'] as List<dynamic>? ?? const [])
         .map((e) => Account.fromJson(e as Map<String, dynamic>))
         .toList(),
@@ -53,7 +57,8 @@ final class AppData {
   /// field is optional in [fromJson] — so any older vault still loads.
   static const int schemaVersion = 6;
 
-  final String currencyCode;
+  /// The one currency every amount in this dataset is in.
+  final Currency currency;
   final List<Account> accounts;
   final List<Category> categories;
   final List<Txn> txns;
@@ -120,7 +125,7 @@ final class AppData {
   }
 
   AppData copyWith({
-    String? currencyCode,
+    Currency? currency,
     List<Account>? accounts,
     List<Category>? categories,
     List<Txn>? txns,
@@ -129,7 +134,7 @@ final class AppData {
     List<Person>? people,
     int? savingsTargetMinor,
   }) => AppData(
-    currencyCode: currencyCode ?? this.currencyCode,
+    currency: currency ?? this.currency,
     accounts: accounts ?? this.accounts,
     categories: categories ?? this.categories,
     txns: txns ?? this.txns,
@@ -141,7 +146,7 @@ final class AppData {
 
   Map<String, dynamic> toJson() => {
     'schemaVersion': schemaVersion,
-    'currencyCode': currencyCode,
+    'currencyCode': currency.code,
     'accounts': accounts.map((a) => a.toJson()).toList(),
     'categories': categories.map((c) => c.toJson()).toList(),
     'txns': txns.map((t) => t.toJson()).toList(),

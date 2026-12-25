@@ -3,10 +3,9 @@ import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/models/account.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/providers.dart';
 
 /// Records a settlement with one person. The amount defaults to the whole net
@@ -16,7 +15,7 @@ Future<void> showSettleSheet(
   WidgetRef ref,
   PersonPosition position,
 ) async {
-  final data = ref.read(appDataProvider).valueOrNull ?? const AppData();
+  final data = ref.read(appDataProvider).requireValue;
   final accounts = data.activeAccounts;
   if (accounts.isEmpty) return;
 
@@ -32,7 +31,7 @@ Future<void> showSettleSheet(
       kind: kind,
       maxMinor: net.abs(),
       accounts: accounts,
-      code: data.currencyCode,
+      currency: data.currency,
     ),
   );
   if (result == null) return;
@@ -62,14 +61,14 @@ class _SettleForm extends StatefulWidget {
     required this.kind,
     required this.maxMinor,
     required this.accounts,
-    required this.code,
+    required this.currency,
   });
 
   final PersonPosition position;
   final DebtKind kind;
   final int maxMinor;
   final List<Account> accounts;
-  final String code;
+  final Currency currency;
 
   @override
   State<_SettleForm> createState() => _SettleFormState();
@@ -86,7 +85,9 @@ class _SettleFormState extends State<_SettleForm> {
   @override
   void initState() {
     super.initState();
-    _amount = TextEditingController(text: Money.toInput(widget.maxMinor));
+    _amount = TextEditingController(
+      text: Money.toInput(widget.maxMinor, widget.currency),
+    );
     _accountId = widget.accounts.first.id;
     _date = DateTime.now();
   }
@@ -108,9 +109,13 @@ class _SettleFormState extends State<_SettleForm> {
   }
 
   void _submit() {
-    final minor = Money.parse(_amount.text);
+    final minor = Money.parse(_amount.text, widget.currency);
     if (minor == null || minor <= 0) {
-      setState(() => _error = 'Enter a valid amount.');
+      setState(
+        () => _error =
+            Money.inputError(_amount.text, widget.currency) ??
+            'Enter a valid amount.',
+      );
       return;
     }
     Navigator.pop(context, _SettleResult(minor, _accountId, _date));
@@ -179,12 +184,14 @@ class _SettleFormState extends State<_SettleForm> {
                   controller: _amount,
                   autofocus: true,
                   clearable: false,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                  keyboardType: TextInputType.numberWithOptions(
+                    decimal: widget.currency.digits > 0,
                   ),
                   label: _receiving ? 'Amount received' : 'Amount paid',
-                  prefixText: Money.symbol(widget.code),
-                  errorText: _error,
+                  prefixText: Money.prefix(widget.currency),
+                  suffixText: Money.suffix(widget.currency),
+                  errorText:
+                      _error ?? Money.inputError(_amount.text, widget.currency),
                   textStyle: AppTextStyles.numberMedium.copyWith(
                     color: c.textPrimary,
                   ),

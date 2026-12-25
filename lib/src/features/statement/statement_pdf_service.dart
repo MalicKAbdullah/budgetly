@@ -6,7 +6,8 @@ import 'package:budgetly/src/core/logic/savings.dart';
 import 'package:budgetly/src/core/logic/split_text.dart';
 import 'package:budgetly/src/core/models/period_filter.dart';
 import 'package:budgetly/src/core/models/txn.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -17,14 +18,34 @@ import 'package:pdf/widgets.dart' as pw;
 /// the brand line — so it prints cleanly in greyscale. All rendered
 /// on-device; nothing is uploaded.
 abstract final class StatementPdfService {
+  /// [currency] as the statement prints it: by its symbol when the fonts can
+  /// draw all of it (Latin-1 in the standard font, the rest in [fallback]),
+  /// by its code otherwise.
+  static Currency printable(Currency currency, TtfParser fallback) =>
+      currency.symbol.runes.every((r) => _draws(fallback, r))
+      ? currency
+      : currency.byItsCode;
+
+  static bool _draws(TtfParser fallback, int rune) =>
+      rune <= 0xFF || fallback.charToGlyphIndexMap.containsKey(rune);
+
   static Future<Uint8List> build({
     required AppData data,
     required PeriodFilter filter,
     required DateTime now,
   }) async {
     final (start, end) = filter.resolve(now);
-    final code = data.currencyCode;
-    String money(int m) => Money.format(m, code: code);
+    // Text the standard PDF font lacks is drawn from the suite's font.
+    final regular = await rootBundle.load(
+      'packages/core_theme/fonts/MonaSans-Regular.ttf',
+    );
+    final bold = await rootBundle.load(
+      'packages/core_theme/fonts/MonaSans-Bold.ttf',
+    );
+    final font = TtfParser(regular);
+    final currency = printable(data.currency, font);
+    final style = Money.styleFor(currency).printable((r) => _draws(font, r));
+    String money(int m) => style.format(m, currency);
     final dfLong = DateFormat.yMMMMd();
     final dfShort = DateFormat.MMMd();
 
@@ -68,7 +89,7 @@ abstract final class StatementPdfService {
         TxnType.expense => (
           [
             catName(t.categoryId),
-            SplitText.describe(t, code),
+            SplitText.describe(t, money),
           ].whereType<String>().join(' — '),
           '-${money(t.ownShareMinor)}',
         ),
@@ -83,7 +104,13 @@ abstract final class StatementPdfService {
       };
     }
 
-    final doc = pw.Document();
+    final doc = pw.Document(
+      theme: pw.ThemeData.withFont(
+        base: pw.Font.helvetica(),
+        bold: pw.Font.helveticaBold(),
+        fontFallback: [pw.Font.ttf(regular), pw.Font.ttf(bold)],
+      ),
+    );
     // Offlyne light tokens: textPrimary, textSecondary, border, hairline,
     // surfaceAlt, Budgetly accent, positive.
     const black = PdfColor.fromInt(0xFF0E1116);
@@ -271,8 +298,8 @@ abstract final class StatementPdfService {
                       style: const pw.TextStyle(fontSize: 11, color: positive),
                     ),
                     pw.SizedBox(width: 16),
-                    pw.SizedBox(
-                      width: 90,
+                    pw.ConstrainedBox(
+                      constraints: const pw.BoxConstraints(minWidth: 90),
                       child: pw.Text(
                         '-${money(f.outMinor)}',
                         textAlign: pw.TextAlign.right,
@@ -318,8 +345,8 @@ abstract final class StatementPdfService {
                         style: pw.TextStyle(fontSize: 9, color: grey),
                       ),
                     ),
-                    pw.SizedBox(
-                      width: 80,
+                    pw.ConstrainedBox(
+                      constraints: const pw.BoxConstraints(minWidth: 80),
                       child: pw.Text(
                         txnLabel(t).$2,
                         textAlign: pw.TextAlign.right,

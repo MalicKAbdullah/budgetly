@@ -21,6 +21,8 @@ final class LocalVaultFile implements IVaultFile {
     return File('${dir.path}${Platform.pathSeparator}$fileName');
   }
 
+  Future<bool> exists() async => (await _file()).existsSync();
+
   @override
   Future<Uint8List?> read() async {
     final file = await _file();
