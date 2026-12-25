@@ -4,13 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
-import 'package:budgetly/src/core/models/account.dart';
-import 'package:budgetly/src/core/models/category.dart';
 import 'package:budgetly/src/core/models/txn.dart';
 import 'package:budgetly/src/core/models/txn_split.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/widgets/txn_type_selector.dart';
 import 'package:budgetly/src/features/people/person_picker.dart';
@@ -32,7 +29,10 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
 
   final _amount = TextEditingController();
   final _note = TextEditingController();
-  final _split = SplitDraft();
+  late final SplitDraft _split;
+
+  /// Fixed while the editor is open: the typed amounts are read in it.
+  late final Currency _currency;
 
   bool _isSplit = false;
   late TxnType _type;
@@ -46,9 +46,11 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
   @override
   void initState() {
     super.initState();
-    final data = ref.read(appDataProvider).valueOrNull;
-    final accounts = data?.accounts ?? const <Account>[];
-    final existing = widget.txnId == null ? null : data?.txnById(widget.txnId!);
+    final data = ref.read(appDataProvider).requireValue;
+    _currency = data.currency;
+    _split = SplitDraft(_currency);
+    final accounts = data.accounts;
+    final existing = widget.txnId == null ? null : data.txnById(widget.txnId!);
     _existing = existing;
     if (existing == null) {
       _type = TxnType.expense;
@@ -57,7 +59,7 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
       return;
     }
     _type = existing.type;
-    _amount.text = Money.toInput(existing.amountMinor);
+    _amount.text = Money.toInput(existing.amountMinor, _currency);
     _accountId = existing.accountId;
     _toAccountId = existing.toAccountId;
     _categoryId = existing.categoryId;
@@ -91,10 +93,17 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
   }
 
   Future<void> _save() async {
-    final data = ref.read(appDataProvider).valueOrNull;
-    final paid = Money.parse(_amount.text);
+    final data = ref.read(appDataProvider).requireValue;
+    // A blank amount is zero paid: a bill somebody else fronted.
+    final paid = _amount.text.trim().isEmpty && _splitOn
+        ? 0
+        : Money.parse(_amount.text, _currency);
     if (paid == null) {
-      setState(() => _error = 'Enter a valid amount.');
+      setState(
+        () => _error =
+            Money.inputError(_amount.text, _currency) ??
+            'Enter a valid amount.',
+      );
       return;
     }
     if (_accountId == null) {
@@ -126,7 +135,7 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
       // the name it carries.
       names = splits.isEmpty
           ? _existing?.counterparty ?? ''
-          : PeopleLedger.counterpartyLabel(data ?? const AppData(), splits);
+          : PeopleLedger.counterpartyLabel(data, splits);
     }
     // A bill somebody else fronted in full moves no cash of the owner's, so
     // zero is a legitimate amount — but only then.
@@ -177,13 +186,11 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(appDataProvider).valueOrNull;
-    final accounts = data?.accounts ?? const <Account>[];
-    final categories = data?.categories ?? const <Category>[];
-    final code = data?.currencyCode ?? 'PKR';
-    final linkCard = data == null || _existing == null
-        ? null
-        : txnLinkCard(data, _existing!);
+    final data = ref.watch(appDataProvider).requireValue;
+    final accounts = data.accounts;
+    final categories = data.categories;
+    final currency = _currency;
+    final linkCard = _existing == null ? null : txnLinkCard(data, _existing!);
 
     final c = SuiteColors.of(context);
     final gap = const SizedBox(height: AppSpacing.md);
@@ -233,9 +240,10 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
                 _AmountEntry(
                   controller: _amount,
                   label: _splitOn ? 'Amount you paid' : 'Amount',
-                  currency: Money.symbol(code).trim(),
+                  currency: currency,
                   autofocus: _existing == null,
-                  error: _error,
+                  decimal: currency.digits > 0,
+                  error: _error ?? Money.inputError(_amount.text, currency),
                   onChanged: () => setState(() => _error = null),
                 ),
                 const SizedBox(height: AppSpacing.xl),
@@ -340,12 +348,11 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
                                   child: SplitFields(
                                     draft: _split,
                                     nameFor: (id) =>
-                                        (data ?? const AppData())
-                                            .personById(id)
-                                            ?.name ??
+                                        data.personById(id)?.name ??
                                         PeopleLedger.unnamedLabel,
-                                    paidMinor: Money.parse(_amount.text) ?? 0,
-                                    code: code,
+                                    paidMinor:
+                                        Money.parse(_amount.text, currency) ??
+                                        0,
                                     onAddPerson: _addPerson,
                                     onChanged: () =>
                                         setState(() => _error = null),
@@ -360,7 +367,7 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
                 if (linkCard != null) ...[
                   const SizedBox(height: AppSpacing.lg),
                   linkCard,
-                ] else if (data != null && _existing != null) ...[
+                ] else if (_existing != null) ...[
                   TxnSettleLinkSection(data: data, txn: _existing!),
                 ],
               ],
@@ -377,14 +384,16 @@ class _AmountEntry extends StatelessWidget {
     required this.label,
     required this.currency,
     required this.autofocus,
+    required this.decimal,
     required this.error,
     required this.onChanged,
   });
 
   final TextEditingController controller;
   final String label;
-  final String currency;
+  final Currency currency;
   final bool autofocus;
+  final bool decimal;
   final String? error;
   final VoidCallback onChanged;
 
@@ -404,11 +413,13 @@ class _AmountEntry extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(
-              currency,
-              style: AppTextStyles.h1.copyWith(color: c.textSecondary),
-            ),
-            const SizedBox(width: AppSpacing.sm),
+            if (Money.prefix(currency) != null) ...[
+              Text(
+                Money.prefix(currency)!.trim(),
+                style: AppTextStyles.h1.copyWith(color: c.textSecondary),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
             Flexible(
               child: IntrinsicWidth(
                 child: ConstrainedBox(
@@ -416,8 +427,8 @@ class _AmountEntry extends StatelessWidget {
                   child: TextField(
                     controller: controller,
                     autofocus: autofocus,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+                    keyboardType: TextInputType.numberWithOptions(
+                      decimal: decimal,
                     ),
                     textAlign: TextAlign.center,
                     style: figure,
@@ -438,6 +449,13 @@ class _AmountEntry extends StatelessWidget {
                 ),
               ),
             ),
+            if (Money.suffix(currency) != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                Money.suffix(currency)!.trim(),
+                style: AppTextStyles.h1.copyWith(color: c.textSecondary),
+              ),
+            ],
           ],
         ),
         AnimatedSwitcher(

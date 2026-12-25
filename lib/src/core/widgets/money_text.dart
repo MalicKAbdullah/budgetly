@@ -1,7 +1,7 @@
 import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 
 /// An amount shown at the end of a row.
 ///
@@ -85,12 +85,15 @@ final class MoneyCell extends StatelessWidget {
   );
 }
 
-/// A stored amount in minor units, set with the suite's money type: tabular
-/// figures, a true minus, and the currency and cents smaller than the whole.
+/// A stored amount in minor units, set as the suite's `MoneyText` sets money
+/// (tabular figures, a true minus, the symbol and decimals smaller than the
+/// whole) but in the order, grouping and marks of the phone's locale.
+///
+/// Shrinks to fit a bounded width: a truncated balance is a different number.
 final class AmountText extends StatelessWidget {
   const AmountText(
     this.minor, {
-    required this.code,
+    required this.currency,
     this.style,
     this.tone = MoneyTone.neutral,
     this.showPlus = false,
@@ -100,7 +103,7 @@ final class AmountText extends StatelessWidget {
   });
 
   final int minor;
-  final String code;
+  final Currency currency;
   final TextStyle? style;
   final MoneyTone tone;
   final bool showPlus;
@@ -108,15 +111,76 @@ final class AmountText extends StatelessWidget {
   final AlignmentGeometry alignment;
 
   @override
-  Widget build(BuildContext context) => MoneyText(
-    minor / 100,
-    currency: Money.symbol(code).trim(),
-    // Whole amounts stay whole; cents only appear when there are some.
-    decimals: minor % 100 == 0 ? 0 : 2,
-    style: style,
-    tone: tone,
-    showPlus: showPlus,
-    color: color,
-    alignment: alignment,
-  );
+  Widget build(BuildContext context) {
+    final c = SuiteColors.of(context);
+    final base = (style ?? AppTextStyles.number).copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final ink =
+        color ??
+        switch (tone) {
+          MoneyTone.neutral => base.color ?? c.textPrimary,
+          MoneyTone.positive => c.positive,
+          MoneyTone.negative => c.negative,
+          MoneyTone.signed =>
+            minor < 0
+                ? c.negative
+                : minor > 0
+                ? c.positive
+                : (base.color ?? c.textPrimary),
+        };
+    final size = base.fontSize ?? 17;
+    final scale = size >= 30 ? 0.6 : 0.8;
+    final small = base.copyWith(
+      color: tone == MoneyTone.neutral && color == null ? c.textSecondary : ink,
+      fontSize: size * scale,
+      letterSpacing: (base.letterSpacing ?? 0) * scale,
+    );
+    final segments = [
+      if (showPlus && minor > 0) (text: '+', part: MoneyPart.sign),
+      for (final s in Money.styleFor(currency).segments(minor, currency))
+        switch (s.part) {
+          MoneyPart.sign => (
+            text: s.text.replaceAll('-', '\u2212'),
+            part: s.part,
+          ),
+          // As `MoneyText` does, a thin space sets the symbol off.
+          MoneyPart.symbol => (
+            text: s.text.replaceAll(' ', '\u2009'),
+            part: s.part,
+          ),
+          MoneyPart.whole || MoneyPart.fraction => s,
+        },
+    ];
+
+    final text = Text.rich(
+      TextSpan(
+        style: base.copyWith(color: ink),
+        children: [
+          for (final s in segments)
+            TextSpan(
+              text: s.text,
+              style: s.part == MoneyPart.symbol || s.part == MoneyPart.fraction
+                  ? small
+                  : null,
+            ),
+        ],
+      ),
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.visible,
+      semanticsLabel: segments.map((s) => s.text).join(),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedWidth) return text;
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: alignment,
+          child: text,
+        );
+      },
+    );
+  }
 }

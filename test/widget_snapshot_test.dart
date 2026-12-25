@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/models/account.dart';
@@ -10,6 +11,7 @@ void main() {
   final now = DateTime(2026, 7, 20);
 
   AppData build({int budget = 10000}) => AppData(
+    currency: Currencies.pkr,
     accounts: [
       Account(
         id: 'cash',
@@ -38,6 +40,29 @@ void main() {
       ),
     ],
   );
+
+  test('amounts carry the decimal places of the chosen currency', () {
+    for (final (code, spent) in [('JPY', '¥2,500'), ('USD', r'$25')]) {
+      final data = build().copyWith(currency: Currencies.byCode(code));
+      final s = WidgetSnapshot.from(data, now, showAmounts: true);
+      expect(s.spentValue, spent);
+      expect(s.progressPercent, 25);
+    }
+    final kwd = build().copyWith(currency: Currencies.byCode('KWD'));
+    expect(
+      WidgetSnapshot.from(kwd, now, showAmounts: true).spentValue,
+      endsWith('2.500'),
+    );
+  });
+
+  test('the home-screen strings follow the phone’s locale', () {
+    Money.useLocale('de_DE');
+    addTearDown(() => Money.useLocale('en_US'));
+    final data = build().copyWith(currency: Currencies.byCode('USD'));
+    final s = WidgetSnapshot.from(data, now, showAmounts: true);
+    expect(s.spentValue, '25\u00A0\$');
+    expect(s.primaryValue, '75\u00A0\$');
+  });
 
   test('shows what is left against the budget', () {
     final s = WidgetSnapshot.from(build(), now, showAmounts: true);

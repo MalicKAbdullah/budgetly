@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/balances.dart';
@@ -72,6 +73,7 @@ AppData _vault({
   int target = 0,
   List<Txn> txns = const [],
 }) => AppData(
+  currency: Currencies.pkr,
   accounts: [_account('cash', opening: opening)],
   people: [const Person(id: 'p-ali', name: 'Ali')],
   txns: txns,
@@ -224,6 +226,7 @@ void main() {
   group('Passing money through never changes the position', () {
     test('a transfer between the owner’s own accounts is neutral', () {
       final data = AppData(
+        currency: Currencies.pkr,
         accounts: [_account('cash', opening: 50000), _account('bank')],
         txns: [
           _txn(
@@ -369,6 +372,7 @@ void main() {
 
   group('Open loans are grouped by the person who owes them', () {
     AppData twoPeople(List<Txn> txns) => AppData(
+      currency: Currencies.pkr,
       accounts: [_account('cash', opening: 100000)],
       people: [
         const Person(id: 'p-ali', name: 'Ali'),
@@ -410,6 +414,7 @@ void main() {
 
     test('two people with the same name stay separate', () {
       final data = AppData(
+        currency: Currencies.pkr,
         accounts: [_account('cash', opening: 100000)],
         people: [
           const Person(id: 'p-1', name: 'Ali'),

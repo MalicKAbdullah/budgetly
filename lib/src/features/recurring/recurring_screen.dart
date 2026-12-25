@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:budgetly/src/core/models/recurring_template.dart';
 import 'package:budgetly/src/core/models/txn.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/widgets/category_visual.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 import 'package:budgetly/src/core/providers.dart';
@@ -17,8 +17,11 @@ class RecurringScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(appDataProvider).valueOrNull;
-    final code = data?.currencyCode ?? 'PKR';
-    final templates = data?.recurringTemplates ?? const <RecurringTemplate>[];
+    if (data == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final currency = data.currency;
+    final templates = data.recurringTemplates;
 
     return Scaffold(
       appBar: AppBar(
@@ -52,7 +55,7 @@ class RecurringScreen extends ConsumerWidget {
                 AppSpacing.xxl,
               ),
               children: [
-                _MonthlyCommitments(templates: templates, code: code),
+                _MonthlyCommitments(templates: templates, currency: currency),
                 const SizedBox(height: AppSpacing.lg),
                 const SectionHeader(
                   title: 'Schedules',
@@ -65,9 +68,9 @@ class RecurringScreen extends ConsumerWidget {
                         template: t,
                         title: t.note.isNotEmpty
                             ? t.note
-                            : data!.categoryById(t.categoryId)?.name ??
+                            : data.categoryById(t.categoryId)?.name ??
                                   t.type.label,
-                        code: code,
+                        currency: currency,
                         onToggle: (v) => ref
                             .read(appDataProvider.notifier)
                             .setRecurringActive(t.id, v),
@@ -87,10 +90,10 @@ class RecurringScreen extends ConsumerWidget {
 /// What the active schedules add up to over a month, so the owner sees the
 /// fixed part of their budget at a glance.
 class _MonthlyCommitments extends StatelessWidget {
-  const _MonthlyCommitments({required this.templates, required this.code});
+  const _MonthlyCommitments({required this.templates, required this.currency});
 
   final List<RecurringTemplate> templates;
-  final String code;
+  final Currency currency;
 
   static int _perMonth(RecurringTemplate t) => switch (t.interval) {
     RecurringInterval.weekly => t.amountMinor * 52 ~/ 12,
@@ -120,7 +123,7 @@ class _MonthlyCommitments extends StatelessWidget {
             style: AppTextStyles.label.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: AppSpacing.smd),
-          AmountText(out, code: code, style: AppTextStyles.display),
+          AmountText(out, currency: currency, style: AppTextStyles.display),
           const SizedBox(height: AppSpacing.mdl),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,7 +131,7 @@ class _MonthlyCommitments extends StatelessWidget {
               Expanded(
                 child: StatTile(
                   label: 'Recurring income',
-                  value: Money.format(inc, code: code),
+                  value: Money.format(inc, currency),
                 ),
               ),
               Expanded(
@@ -150,7 +153,7 @@ class _TemplateRow extends StatelessWidget {
   const _TemplateRow({
     required this.template,
     required this.title,
-    required this.code,
+    required this.currency,
     required this.onToggle,
     required this.onTap,
     required this.onLongPress,
@@ -158,7 +161,7 @@ class _TemplateRow extends StatelessWidget {
 
   final RecurringTemplate template;
   final String title;
-  final String code;
+  final Currency currency;
   final ValueChanged<bool> onToggle;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -210,7 +213,7 @@ class _TemplateRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   AmountText(
                     t.type == TxnType.expense ? -t.amountMinor : t.amountMinor,
-                    code: code,
+                    currency: currency,
                     style: AppTextStyles.numberSmall,
                     tone: t.type == TxnType.income && t.active
                         ? MoneyTone.signed

@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -81,7 +82,7 @@ void main() {
 
   group('An old vault loads unchanged', () {
     test('everything is read back', () {
-      expect(data.currencyCode, 'PKR');
+      expect(data.currency, Currencies.pkr);
       expect(data.accounts.length, 1);
       expect(data.txns.length, 3);
     });

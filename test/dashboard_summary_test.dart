@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/balances.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
@@ -163,7 +164,7 @@ void main() {
       final a = WidgetSnapshot.from(data, today, showAmounts: showAmounts);
       final b = WidgetSnapshot.fromSummary(
         s,
-        code: data.currencyCode,
+        currency: data.currency,
         showAmounts: showAmounts,
       );
       expect(
@@ -207,7 +208,7 @@ void main() {
   test('an empty vault and a vault with no expenses', () {
     final data = vaults[1]!;
     for (final d in [
-      const AppData(),
+      const AppData(currency: Currencies.pkr),
       data.copyWith(txns: const []),
       data.copyWith(
         txns: data.txns.where((t) => t.type.name != 'expense').toList(),

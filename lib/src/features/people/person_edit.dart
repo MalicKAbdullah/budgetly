@@ -2,7 +2,6 @@ import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/models/person.dart';
 import 'package:budgetly/src/core/providers.dart';
@@ -11,7 +10,7 @@ import 'package:budgetly/src/core/providers.dart';
 Future<void> showAddPersonDialog(BuildContext context, WidgetRef ref) async {
   final name = await _askForName(context, title: 'Add person');
   if (name == null || name.trim().isEmpty) return;
-  final data = ref.read(appDataProvider).valueOrNull ?? const AppData();
+  final data = ref.read(appDataProvider).requireValue;
   final already = data.personByName(name);
   await ref.read(appDataProvider.notifier).addPerson(name);
   if (already != null && context.mounted) {
@@ -31,7 +30,7 @@ Future<void> showRenamePersonDialog(
     initial: person.name,
   );
   if (name == null || name.trim().isEmpty) return;
-  final data = ref.read(appDataProvider).valueOrNull ?? const AppData();
+  final data = ref.read(appDataProvider).requireValue;
   final clash = data.personByName(name);
   if (clash != null && clash.id != person.id) {
     if (context.mounted) {
@@ -53,7 +52,7 @@ Future<void> confirmDeletePerson(
   WidgetRef ref,
   Person person,
 ) async {
-  final data = ref.read(appDataProvider).valueOrNull ?? const AppData();
+  final data = ref.read(appDataProvider).requireValue;
   final used = PeopleLedger.txnCountFor(data, person.id);
   if (used > 0) {
     _say(

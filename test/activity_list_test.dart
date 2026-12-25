@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/activity_list.dart';
 import 'package:budgetly/src/core/models/period_filter.dart';
@@ -76,7 +77,7 @@ void main() {
 
   test('an empty vault has no days', () {
     final list = ActivityList.of(
-      const AppData(),
+      const AppData(currency: Currencies.pkr),
       const TxnFilters(),
       start: DateTime(1970),
       end: DateTime(2999),

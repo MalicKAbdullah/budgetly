@@ -8,7 +8,7 @@ import 'package:budgetly/src/core/models/account.dart';
 import 'package:budgetly/src/core/models/category.dart';
 import 'package:budgetly/src/core/models/recurring_template.dart';
 import 'package:budgetly/src/core/models/txn.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/widgets/txn_type_selector.dart';
 import 'package:uuid/uuid.dart';
@@ -33,23 +33,25 @@ class _State extends ConsumerState<RecurringEditorScreen> {
   RecurringTemplate? _existing;
   String? _error;
 
+  /// Fixed while the editor is open: the typed amount is read in it.
+  late final Currency _currency;
+
   @override
   void initState() {
     super.initState();
-    final data = ref.read(appDataProvider).valueOrNull;
-    final accounts = data?.accounts ?? const <Account>[];
+    final data = ref.read(appDataProvider).requireValue;
+    _currency = data.currency;
+    final accounts = data.accounts;
     final e = widget.templateId == null
         ? null
-        : data?.recurringTemplates
+        : data.recurringTemplates
               .where((t) => t.id == widget.templateId)
               .firstOrNull;
     _existing = e;
     if (e != null) {
       _type = e.type;
       _interval = e.interval;
-      _amount.text = (e.amountMinor / 100).toStringAsFixed(
-        e.amountMinor % 100 == 0 ? 0 : 2,
-      );
+      _amount.text = Money.toInput(e.amountMinor, _currency);
       _accountId = e.accountId;
       _toAccountId = e.toAccountId;
       _categoryId = e.categoryId;
@@ -71,9 +73,13 @@ class _State extends ConsumerState<RecurringEditorScreen> {
   }
 
   Future<void> _save() async {
-    final minor = Money.parse(_amount.text);
+    final minor = Money.parse(_amount.text, _currency);
     if (minor == null || minor <= 0) {
-      setState(() => _error = 'Enter a valid amount.');
+      setState(
+        () => _error =
+            Money.inputError(_amount.text, _currency) ??
+            'Enter a valid amount.',
+      );
       return;
     }
     if (_accountId == null) {
@@ -165,11 +171,13 @@ class _State extends ConsumerState<RecurringEditorScreen> {
                 AppTextField(
                   controller: _amount,
                   label: 'Amount',
-                  prefixText: Money.symbol(data?.currencyCode ?? 'PKR'),
-                  errorText: _error,
+                  prefixText: Money.prefix(_currency),
+                  suffixText: Money.suffix(_currency),
+                  errorText:
+                      _error ?? Money.inputError(_amount.text, _currency),
                   textStyle: AppTextStyles.numberMedium,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                  keyboardType: TextInputType.numberWithOptions(
+                    decimal: _currency.digits > 0,
                   ),
                   onChanged: (_) => setState(() => _error = null),
                 ),

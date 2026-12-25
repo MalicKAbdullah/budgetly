@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
+import 'package:budgetly/src/core/money/currency.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/features/people/person_edit.dart';
 
@@ -16,8 +17,11 @@ class PeopleScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(appDataProvider).valueOrNull ?? const AppData();
-    final code = data.currencyCode;
+    final data = ref.watch(appDataProvider).valueOrNull;
+    if (data == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final currency = data.currency;
     // Biggest open balance first: the person most worth chasing (or paying)
     // is the one the owner opened this screen for.
     final open = PeopleLedger.openPositions(data)
@@ -50,7 +54,7 @@ class PeopleScreen extends ConsumerWidget {
                   owedToYouMinor: PeopleLedger.totalOwedToYouMinor(data),
                   youOweMinor: PeopleLedger.totalYouOweMinor(data),
                   openCount: open.length,
-                  code: code,
+                  currency: currency,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 SectionHeader(
@@ -74,7 +78,7 @@ class PeopleScreen extends ConsumerWidget {
                       for (final p in open)
                         PersonRow(
                           position: p,
-                          code: code,
+                          currency: currency,
                           onTap: () => context.push(_route(p)),
                           onManage: () => _manage(context, ref, data, p),
                         ),
@@ -88,7 +92,7 @@ class PeopleScreen extends ConsumerWidget {
                       for (final p in settled)
                         PersonRow(
                           position: p,
-                          code: code,
+                          currency: currency,
                           onTap: () => context.push(_route(p)),
                           onManage: () => _manage(context, ref, data, p),
                         ),
@@ -150,14 +154,14 @@ Future<void> _manage(
 class PersonRow extends StatelessWidget {
   const PersonRow({
     required this.position,
-    required this.code,
+    required this.currency,
     this.onTap,
     this.onManage,
     super.key,
   });
 
   final PersonPosition position;
-  final String code;
+  final Currency currency;
   final VoidCallback? onTap;
 
   /// Long-press action: rename or delete. Absent where the row is read-only
@@ -187,7 +191,7 @@ class PersonRow extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 140),
               child: AmountText(
                 net.abs(),
-                code: code,
+                currency: currency,
                 style: AppTextStyles.number,
                 color: color,
                 alignment: AlignmentDirectional.centerEnd,
@@ -205,13 +209,13 @@ class _TotalsCard extends StatelessWidget {
     required this.owedToYouMinor,
     required this.youOweMinor,
     required this.openCount,
-    required this.code,
+    required this.currency,
   });
 
   final int owedToYouMinor;
   final int youOweMinor;
   final int openCount;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +243,11 @@ class _TotalsCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
-        AmountText(minor, code: code, style: AppTextStyles.numberMedium),
+        AmountText(
+          minor,
+          currency: currency,
+          style: AppTextStyles.numberMedium,
+        ),
       ],
     );
     return VaultCard(
@@ -254,7 +262,7 @@ class _TotalsCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           AmountText(
             net.abs(),
-            code: code,
+            currency: currency,
             style: AppTextStyles.numberLarge.copyWith(fontSize: 44),
           ),
           const SizedBox(height: AppSpacing.xs),

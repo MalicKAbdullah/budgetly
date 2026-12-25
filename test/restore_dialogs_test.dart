@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/currency.dart';
 import 'package:budgetly/src/features/backup/restore_dialogs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,10 +72,13 @@ void main() {
         c,
         accountCount: 2,
         txnCount: 40,
+        currency: Currencies.byCode('JPY'),
+        currentCurrency: Currencies.pkr,
       ),
     );
 
     expect(find.textContaining('2 accounts and 40 transactions'), findsOne);
+    expect(find.textContaining('switches to JPY'), findsOne);
     await tester.tap(find.text('Replace'));
     await tester.pumpAndSettle();
 
@@ -87,8 +91,13 @@ void main() {
     bool? result;
     await _pumpShell(
       tester,
-      (c) async =>
-          result = await confirmReplaceAllData(c, accountCount: 1, txnCount: 1),
+      (c) async => result = await confirmReplaceAllData(
+        c,
+        accountCount: 1,
+        txnCount: 1,
+        currency: Currencies.pkr,
+        currentCurrency: Currencies.pkr,
+      ),
     );
 
     await tester.tap(find.text('Cancel'));

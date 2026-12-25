@@ -10,6 +10,14 @@ class CaptureService {
 
   bool get supported => Platform.isAndroid;
 
+  /// Enables or disables the native listener itself, so it neither reads nor
+  /// announces alerts while capture is unavailable.
+  Future<void> setAvailable(bool available) async {
+    if (supported) {
+      await _ch.invokeMethod<void>('setAvailable', {'available': available});
+    }
+  }
+
   /// Whether the user has granted notification access to Budgetly.
   Future<bool> isEnabled() async {
     if (!supported) return false;
@@ -28,13 +36,10 @@ class CaptureService {
     return list?.cast<String>() ?? const [];
   }
 
-  Future<void> remove(String text) async {
+  /// Removes [saved] from the queue. Anything captured since stays in it.
+  Future<void> remove(List<String> saved) async {
     if (supported) {
-      await _ch.invokeMethod<void>('removePending', {'text': text});
+      await _ch.invokeMethod<void>('removePending', {'texts': saved});
     }
-  }
-
-  Future<void> clear() async {
-    if (supported) await _ch.invokeMethod<void>('clearPending');
   }
 }

@@ -3,17 +3,21 @@ import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:budgetly/src/core/logic/savings.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/features/savings/widgets/savings_view.dart';
 
 /// Savings at a glance. The headline is the one number the owner acts on —
 /// what is free to spend right now — with what they hold and their target
 /// underneath it. Tapping it opens the savings screen.
 class SavingsCard extends StatelessWidget {
-  const SavingsCard({required this.position, required this.code, super.key});
+  const SavingsCard({
+    required this.position,
+    required this.currency,
+    super.key,
+  });
 
   final SavingsPosition position;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +53,7 @@ class SavingsCard extends StatelessWidget {
                     label: p.hasTarget ? 'Free to spend' : 'Holding',
                     value: Money.format(
                       p.hasTarget ? p.freeToSpendMinor : p.positionMinor,
-                      code: code,
+                      currency,
                     ),
                     valueColor: p.isDipping ? c.warning : null,
                   ),
@@ -60,10 +64,10 @@ class SavingsCard extends StatelessWidget {
                     label: p.hasTarget ? 'Holding' : 'Target',
                     value: Money.format(
                       p.hasTarget ? p.positionMinor : 0,
-                      code: code,
+                      currency,
                     ),
                     caption: p.hasTarget
-                        ? 'Target ${Money.format(p.targetMinor, code: code)}'
+                        ? 'Target ${Money.format(p.targetMinor, currency)}'
                         : 'Not set',
                   ),
                 ),
@@ -72,7 +76,7 @@ class SavingsCard extends StatelessWidget {
             if (p.uncountedReceivablesMinor > 0) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
-                '${Money.format(p.uncountedReceivablesMinor, code: code)} '
+                '${Money.format(p.uncountedReceivablesMinor, currency)} '
                 'lent out, not counted',
                 style: AppTextStyles.bodySmall.copyWith(color: c.textSecondary),
                 maxLines: 1,
@@ -80,12 +84,12 @@ class SavingsCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            SavingsProgress(position: p, code: code),
+            SavingsProgress(position: p, currency: currency),
             if (p.isDipping) ...[
               const SizedBox(height: AppSpacing.sm),
               SavingsDipWarning(
                 shortfallMinor: -p.freeToSpendMinor,
-                code: code,
+                currency: currency,
               ),
             ],
           ],

@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'dart:typed_data';
 
 import 'package:core_storage/core_storage.dart';
@@ -44,33 +45,43 @@ class _MemorySecureStorage implements ISecureStorage {
   Future<Map<String, String>> readAll() async => Map.of(_map);
 }
 
-/// Notification access "granted", with a queue the test controls.
+/// The native queue, under the test's control.
 class _FakeCaptureService implements CaptureService {
-  _FakeCaptureService(this.queue);
+  _FakeCaptureService(
+    this.queue, {
+    this.accessGranted = true,
+    this.arrivesWhileSaving = const [],
+  });
 
   List<String> queue;
-  bool cleared = false;
+  final bool accessGranted;
+
+  /// Captured between the app reading the queue and clearing what it saved.
+  List<String> arrivesWhileSaving;
 
   @override
   bool get supported => true;
 
   @override
-  Future<bool> isEnabled() async => true;
+  Future<bool> isEnabled() async => accessGranted;
+
+  @override
+  Future<void> setAvailable(bool available) async {}
 
   @override
   Future<void> openSettings() async {}
 
   @override
-  Future<List<String>> getPending() async => queue;
-
-  @override
-  Future<void> remove(String text) async => queue.remove(text);
-
-  @override
-  Future<void> clear() async {
-    cleared = true;
-    queue = [];
+  Future<List<String>> getPending() async {
+    final pending = queue;
+    queue = [...queue, ...arrivesWhileSaving];
+    arrivesWhileSaving = const [];
+    return pending;
   }
+
+  @override
+  Future<void> remove(List<String> saved) async =>
+      queue = queue.where((text) => !saved.contains(text)).toList();
 }
 
 void main() {
@@ -137,6 +148,7 @@ void main() {
     tester,
   ) async {
     final seed = AppData(
+      currency: Currencies.pkr,
       accounts: [account],
       capturedNotices: [
         CapturedNotice(
@@ -192,6 +204,7 @@ void main() {
 
   testWidgets('dismissing keeps the notice in history', (tester) async {
     final seed = AppData(
+      currency: Currencies.pkr,
       accounts: [account],
       capturedNotices: [
         CapturedNotice(
@@ -228,6 +241,7 @@ void main() {
     tester,
   ) async {
     final seed = AppData(
+      currency: Currencies.pkr,
       accounts: [account],
       capturedNotices: [
         CapturedNotice(
@@ -272,7 +286,7 @@ void main() {
     final capture = _FakeCaptureService(['PKR 990.00 received from IMRAN']);
     final container = await pumpScreen(
       tester,
-      seed: AppData(accounts: [account]),
+      seed: AppData(currency: Currencies.pkr, accounts: [account]),
       capture: capture,
     );
 
@@ -282,9 +296,59 @@ void main() {
         .capturedNotices;
     expect(notices.single.rawText, 'PKR 990.00 received from IMRAN');
     expect(notices.single.status, CaptureStatus.pending);
-    expect(capture.cleared, isTrue);
+    expect(capture.queue, isEmpty);
     expect(container.read(pendingNoticesProvider).length, 1);
 
     container.dispose();
+  });
+
+  group('the native queue', () {
+    Future<AppData> load(
+      _FakeCaptureService capture, {
+      List<CapturedNotice> saved = const [],
+    }) async {
+      final container = ProviderContainer(
+        overrides: [
+          vaultFileProvider.overrideWithValue(_MemoryVaultFile()),
+          vaultWorkerProvider.overrideWithValue(<R>(work) async => work()),
+          secureStorageProvider.overrideWithValue(_MemorySecureStorage()),
+          captureServiceProvider.overrideWithValue(capture),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(budgetlyStoreProvider)
+          .save(AppData(currency: Currencies.pkr, capturedNotices: saved));
+      return container.read(appDataProvider.future);
+    }
+
+    test('drops a notice the app had already saved', () async {
+      const text = 'PKR 990.00 received from IMRAN';
+      final capture = _FakeCaptureService([text]);
+      final data = await load(
+        capture,
+        saved: [CapturedNotice(id: 'n', rawText: text, capturedAt: now)],
+      );
+      expect(data.capturedNotices, hasLength(1));
+      expect(capture.queue, isEmpty);
+    });
+
+    test('keeps a notice that arrives while the app is saving', () async {
+      final capture = _FakeCaptureService(
+        ['PKR 990.00 received from IMRAN'],
+        arrivesWhileSaving: ['PKR 5.00 sent to ALI'],
+      );
+      final data = await load(capture);
+      expect(data.capturedNotices, hasLength(1));
+      expect(capture.queue, ['PKR 5.00 sent to ALI']);
+    });
+
+    test('is taken in after notification access was turned off', () async {
+      final capture = _FakeCaptureService([
+        'PKR 990.00 received from IMRAN',
+      ], accessGranted: false);
+      expect((await load(capture)).capturedNotices, hasLength(1));
+      expect(capture.queue, isEmpty);
+    });
   });
 }

@@ -8,9 +8,8 @@ import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/logic/settle_match.dart';
 import 'package:budgetly/src/core/models/account.dart';
 import 'package:budgetly/src/core/models/captured_notice.dart';
-import 'package:budgetly/src/core/models/category.dart';
 import 'package:budgetly/src/core/models/txn.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/features/capture/review_fields.dart';
 import 'package:budgetly/src/features/capture/sms_parser.dart';
@@ -60,12 +59,17 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
   /// [_settle]: a settlement is money in transit that costs the owner nothing,
   /// while a split is spending with receivables — the ledger keeps the two on
   /// different transactions ([Txn.personId] vs [Txn.splits]).
-  final _split = CaptureSplitDraft();
+  late final CaptureSplitDraft _split;
+
+  /// Fixed while the sheet is open: the typed amounts are read in it.
+  late final Currency _currency;
   bool _isSplit = false;
 
   @override
   void initState() {
     super.initState();
+    _currency = ref.read(appDataProvider).requireValue.currency;
+    _split = CaptureSplitDraft(_currency);
     final parsed = SmsParser.parse(
       sender: 'notification',
       body: widget.notice.rawText,
@@ -79,7 +83,9 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
     _date = parsed?.when ?? widget.notice.capturedAt;
     // Unparseable messages open with a blank amount for manual entry, so there
     // is always a path to add rather than a dead end.
-    if (parsed != null) _amount.text = Money.toInput(parsed.amountMinor);
+    if (parsed != null) {
+      _amount.text = Money.toInput(parsed.amountMinor, _currency);
+    }
     if (parsed?.merchant != null) _note.text = parsed!.merchant!;
     _amount.addListener(() => setState(() {}));
   }
@@ -92,7 +98,7 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
     super.dispose();
   }
 
-  int get _totalMinor => Money.parse(_amount.text) ?? 0;
+  int get _totalMinor => Money.parse(_amount.text, _currency) ?? 0;
 
   /// Splitting only divides spending, and never alongside a settlement.
   bool get _splitOn =>
@@ -109,7 +115,7 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
   List<SettleSuggestion> _suggestions(AppData data) => SettleMatch.suggest(
     positions: PeopleLedger.openPositions(data),
     type: _mode.txnType,
-    amountMinor: Money.parse(_amount.text),
+    amountMinor: Money.parse(_amount.text, _currency),
     text: widget.notice.rawText,
   );
 
@@ -117,7 +123,7 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
   /// then describe spending that is not there.
   bool get _settlesWhole {
     final s = _settle;
-    final minor = Money.parse(_amount.text);
+    final minor = Money.parse(_amount.text, _currency);
     return s != null && minor != null && minor <= s.openMinor;
   }
 
@@ -141,7 +147,7 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
 
   bool _canAdd(List<Account> accounts) {
     if (accounts.isEmpty) return false;
-    if ((Money.parse(_amount.text) ?? 0) <= 0) return false;
+    if (_totalMinor <= 0) return false;
     if (_accountId == null) return false;
     if (_splitOn) return _split.validate(_totalMinor) == null;
     if (!_isTransfer) return true;
@@ -149,7 +155,7 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
   }
 
   Future<void> _add() async {
-    final minor = Money.parse(_amount.text);
+    final minor = Money.parse(_amount.text, _currency);
     if (minor == null || minor <= 0 || _accountId == null) return;
     if (_isTransfer && (_toAccountId == null || _toAccountId == _accountId)) {
       return;
@@ -235,13 +241,11 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(appDataProvider).valueOrNull;
-    final accounts = data?.activeAccounts ?? const <Account>[];
-    final categories = data?.categories ?? const <Category>[];
-    final code = data?.currencyCode ?? 'PKR';
-    final suggestions = data == null
-        ? const <SettleSuggestion>[]
-        : _suggestions(data);
+    final data = ref.watch(appDataProvider).requireValue;
+    final accounts = data.activeAccounts;
+    final categories = data.categories;
+    final currency = _currency;
+    final suggestions = _suggestions(data);
     _fillDefaults(accounts);
     final sameAccount =
         _isTransfer && _toAccountId != null && _toAccountId == _accountId;
@@ -265,7 +269,7 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _header(code),
+                  _header(currency),
                   const SizedBox(height: AppSpacing.mdl),
                   CapturedRawText(text: widget.notice.rawText),
                   const SizedBox(height: AppSpacing.mdl),
@@ -286,10 +290,12 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
                   AppTextField(
                     controller: _amount,
                     label: 'Amount',
-                    prefixText: Money.symbol(code),
+                    prefixText: Money.prefix(currency),
+                    suffixText: Money.suffix(currency),
                     clearable: false,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+                    errorText: Money.inputError(_amount.text, currency),
+                    keyboardType: TextInputType.numberWithOptions(
+                      decimal: currency.digits > 0,
                     ),
                     textStyle: AppTextStyles.numberMedium.copyWith(
                       color: c.textPrimary,
@@ -316,8 +322,8 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
                       child: SettleSuggestionPicker(
                         suggestions: suggestions,
                         selectedKey: _settle?.position.key,
-                        amountMinor: Money.parse(_amount.text),
-                        code: code,
+                        amountMinor: Money.parse(_amount.text, _currency),
+                        currency: currency,
                         onChanged: (s) => setState(() => _settle = s),
                       ),
                     ),
@@ -364,7 +370,7 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
                               }
                             }),
                           ),
-                          if (_splitOn && data != null) ...[
+                          if (_splitOn) ...[
                             Divider(height: AppSpacing.lg, color: c.hairline),
                             CaptureSplitSection(
                               draft: _split,
@@ -373,7 +379,7 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
                               // Rows only ever hold ids the person picker
                               // just registered.
                               nameFor: (id) => data.personById(id)!.name,
-                              code: code,
+                              currency: currency,
                               onAddPerson: _addPerson,
                               onChanged: () => setState(() {}),
                             ),
@@ -464,12 +470,12 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
     ];
   }
 
-  Widget _header(String code) {
+  Widget _header(Currency currency) {
     final cand = _candidate;
     final c = SuiteColors.of(context);
     final title = cand == null
         ? 'Fill in this one yourself'
-        : '${_mode.label} · ${Money.format(cand.amountMinor, code: code)}';
+        : '${_mode.label} · ${Money.format(cand.amountMinor, currency)}';
     return Row(
       children: [
         IconBadge(

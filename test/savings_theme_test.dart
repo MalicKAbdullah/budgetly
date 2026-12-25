@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ void main() {
 
   /// Holds Rs 50 against a Rs 80 target, so the owner is Rs 30 short.
   final dipping = AppData(
+    currency: Currencies.pkr,
     accounts: [
       Account(
         id: 'cash',
@@ -60,7 +62,10 @@ void main() {
       await tester.pumpWidget(
         wrap(
           brightness,
-          SavingsDipWarning(shortfallMinor: -p.freeToSpendMinor, code: 'PKR'),
+          SavingsDipWarning(
+            shortfallMinor: -p.freeToSpendMinor,
+            currency: Currencies.pkr,
+          ),
         ),
       );
 
@@ -84,7 +89,7 @@ void main() {
           Card(
             child: SavingsProgress(
               position: Savings.position(dipping),
-              code: 'PKR',
+              currency: Currencies.pkr,
             ),
           ),
         ),
@@ -103,7 +108,7 @@ void main() {
           Card(
             child: SavingsProgress(
               position: Savings.position(ahead),
-              code: 'PKR',
+              currency: Currencies.pkr,
             ),
           ),
         ),

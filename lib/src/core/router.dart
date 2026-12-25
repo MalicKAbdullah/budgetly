@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/shell/home_shell.dart';
+import 'package:budgetly/src/features/currency/currency_screen.dart';
+import 'package:budgetly/src/features/currency/onboarding_screen.dart';
 import 'package:budgetly/src/features/accounts/accounts_screen.dart';
 import 'package:budgetly/src/features/budgets/budgets_screen.dart';
 import 'package:budgetly/src/features/dashboard/dashboard_screen.dart';
@@ -17,8 +20,11 @@ import 'package:budgetly/src/features/transactions/txn_editor_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: '/dashboard',
+    initialLocation: ref.read(needsOnboardingOnLaunchProvider)
+        ? '/onboarding'
+        : '/dashboard',
     routes: [
+      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
         branches: [
@@ -62,6 +68,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             TxnEditorScreen(txnId: state.pathParameters['id']),
       ),
+      GoRoute(path: '/currency', builder: (_, _) => const CurrencyScreen()),
       GoRoute(path: '/accounts', builder: (_, _) => const AccountsScreen()),
       GoRoute(path: '/people', builder: (_, _) => const PeopleScreen()),
       GoRoute(

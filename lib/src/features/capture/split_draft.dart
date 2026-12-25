@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:budgetly/src/core/logic/capture_split.dart';
 import 'package:budgetly/src/core/logic/split_allocation.dart';
 import 'package:budgetly/src/core/models/txn_split.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/features/transactions/split_fields.dart';
 
 /// How the people's parts are typed in. Either way they end up as minor-unit
@@ -11,13 +11,16 @@ enum PeopleInput { amount, percent }
 
 /// One category the owner's own share is filed under.
 final class CategoryRow {
-  CategoryRow({required this.categoryId, required int amountMinor})
-    : amount = TextEditingController(text: Money.toInput(amountMinor));
+  CategoryRow({
+    required this.categoryId,
+    required int amountMinor,
+    required Currency currency,
+  }) : amount = TextEditingController(
+         text: Money.toInput(amountMinor, currency),
+       );
 
   String? categoryId;
   final TextEditingController amount;
-
-  int get amountMinor => Money.parse(amount.text) ?? 0;
 }
 
 /// The split of a detected expense being edited in the review sheet. Holds the
@@ -27,6 +30,9 @@ final class CategoryRow {
 /// The people rows reuse the transaction editor's [SplitRow]. In
 /// [PeopleInput.percent] their text is a percentage of the whole payment.
 final class CaptureSplitDraft {
+  CaptureSplitDraft(this.currency);
+
+  final Currency currency;
   final List<SplitRow> people = <SplitRow>[];
   final List<CategoryRow> categories = <CategoryRow>[];
   PeopleInput input = PeopleInput.amount;
@@ -36,7 +42,11 @@ final class CaptureSplitDraft {
   void start({required int totalMinor, required String? categoryId}) {
     if (categories.isNotEmpty || people.isNotEmpty) return;
     categories.add(
-      CategoryRow(categoryId: categoryId, amountMinor: totalMinor),
+      CategoryRow(
+        categoryId: categoryId,
+        amountMinor: totalMinor,
+        currency: currency,
+      ),
     );
   }
 
@@ -58,14 +68,38 @@ final class CaptureSplitDraft {
 
   void removePerson(int index) => people.removeAt(index).amount.dispose();
 
-  void addCategory() =>
-      categories.add(CategoryRow(categoryId: null, amountMinor: 0));
+  void addCategory() => categories.add(
+    CategoryRow(categoryId: null, amountMinor: 0, currency: currency),
+  );
 
   void removeCategory(int index) => categories.removeAt(index).amount.dispose();
 
   /// What each person row holds as minor units: an amount, or in percent mode
   /// a percentage in basis points (`33.33` → 3333).
-  List<int> get _typedMinor => [for (final r in people) r.amountMinor];
+  List<int> get _typedMinor => [
+    for (final r in people)
+      input == PeopleInput.percent
+          ? Money.parsePercent(r.amount.text) ?? 0
+          : r.typed(currency),
+  ];
+
+  /// The first field holding something that is not a number, or null.
+  String? get _typingProblem {
+    for (final r in people) {
+      final problem = input == PeopleInput.percent
+          ? Money.percentError(r.amount.text)
+          : Money.inputError(r.amount.text, currency);
+      if (problem != null) return problem;
+    }
+    for (final c in categories) {
+      final problem = Money.inputError(c.amount.text, currency);
+      if (problem != null) return problem;
+    }
+    return null;
+  }
+
+  int _categoryMinor(CategoryRow row) =>
+      Money.parse(row.amount.text, currency) ?? 0;
 
   /// Percentages that cannot be turned into amounts, or null.
   String? get _percentProblem {
@@ -100,14 +134,17 @@ final class CaptureSplitDraft {
       ],
       parts: [
         for (final c in categories)
-          CategoryPart(categoryId: c.categoryId, amountMinor: c.amountMinor),
+          CategoryPart(
+            categoryId: c.categoryId,
+            amountMinor: _categoryMinor(c),
+          ),
       ],
     );
   }
 
   /// The reason the split cannot be saved, or null when it can.
   String? validate(int totalMinor) =>
-      _percentProblem ?? plan(totalMinor).validate();
+      _typingProblem ?? _percentProblem ?? plan(totalMinor).validate();
 
   /// Switches how people's parts are typed, converting what is there so the
   /// split itself does not change.
@@ -119,7 +156,9 @@ final class CaptureSplitDraft {
       final value = next == PeopleInput.amount || totalMinor == 0
           ? amounts[i]
           : (amounts[i] * SplitAllocation.whole / totalMinor).round();
-      people[i].amount.text = Money.toInput(value);
+      people[i].amount.text = next == PeopleInput.percent
+          ? Money.percentToInput(value)
+          : Money.toInput(value, currency);
     }
   }
 
@@ -136,21 +175,27 @@ final class CaptureSplitDraft {
     );
     final theirs = includeMe ? shares.skip(1).toList() : shares;
     for (var i = 0; i < people.length; i++) {
-      people[i].amount.text = Money.toInput(theirs[i]);
+      people[i].amount.text = Money.toInput(theirs[i], currency);
     }
     final keep = categories.isEmpty ? null : categories.first.categoryId;
     while (categories.isNotEmpty) {
       removeCategory(0);
     }
     if (includeMe) {
-      categories.add(CategoryRow(categoryId: keep, amountMinor: shares.first));
+      categories.add(
+        CategoryRow(
+          categoryId: keep,
+          amountMinor: shares.first,
+          currency: currency,
+        ),
+      );
     }
   }
 
   /// Adds whatever is still unplaced to the category at [index].
   void fillRest(int index, int totalMinor) {
     final row = categories[index];
-    final next = row.amountMinor + plan(totalMinor).remainingMinor;
-    row.amount.text = Money.toInput(next < 0 ? 0 : next);
+    final next = _categoryMinor(row) + plan(totalMinor).remainingMinor;
+    row.amount.text = Money.toInput(next < 0 ? 0 : next, currency);
   }
 }

@@ -12,6 +12,7 @@ class BudgetlyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(homeWidgetSyncProvider);
+    ref.watch(captureAvailabilitySyncProvider);
     final appearance = ref.watch(appearanceProvider);
     final router = ref.watch(routerProvider);
     final lock = ref.watch(lockControllerProvider);

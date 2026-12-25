@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/models/txn.dart';
 import 'package:budgetly/src/core/models/txn_split.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 
 /// One person on the split being edited: who, and how much of the split total
@@ -15,7 +15,8 @@ final class SplitRow {
   final String personId;
   final TextEditingController amount;
 
-  int get amountMinor => Money.parse(amount.text) ?? 0;
+  /// What is typed, in minor units; 0 while it is empty or not a number.
+  int typed(Currency currency) => Money.parse(amount.text, currency) ?? 0;
 }
 
 /// The split being edited, and the rules it has to satisfy before it can be
@@ -26,6 +27,9 @@ final class SplitRow {
 /// division that does not add up, so a saved transaction always satisfies
 /// [Txn.splitsBalanced].
 final class SplitDraft {
+  SplitDraft(this.currency);
+
+  final Currency currency;
   final TextEditingController share = TextEditingController();
   final List<SplitRow> rows = <SplitRow>[];
 
@@ -37,13 +41,15 @@ final class SplitDraft {
   /// its scalar total, and its people when it has them.
   void load(Txn txn) {
     kind = txn.payableMinor > 0 ? DebtKind.youOwe : DebtKind.owedToYou;
-    share.text = Money.toInput(txn.splitTotalMinor);
+    share.text = Money.toInput(txn.splitTotalMinor, currency);
     rows.clear();
     for (final s in txn.splits) {
       rows.add(
         SplitRow(
           personId: s.personId,
-          amount: TextEditingController(text: Money.toInput(s.amountMinor)),
+          amount: TextEditingController(
+            text: Money.toInput(s.amountMinor, currency),
+          ),
         ),
       );
     }
@@ -56,8 +62,8 @@ final class SplitDraft {
     }
   }
 
-  int get shareMinor => Money.parse(share.text) ?? 0;
-  int get assignedMinor => rows.fold(0, (s, r) => s + r.amountMinor);
+  int get shareMinor => Money.parse(share.text, currency) ?? 0;
+  int get assignedMinor => rows.fold(0, (s, r) => s + r.typed(currency));
   int get unassignedMinor => shareMinor - assignedMinor;
 
   bool contains(String personId) => rows.any((r) => r.personId == personId);
@@ -87,20 +93,24 @@ final class SplitDraft {
     for (final r in rows) {
       final amount = base + (extra > 0 ? 1 : 0);
       if (extra > 0) extra--;
-      r.amount.text = Money.toInput(amount);
+      r.amount.text = Money.toInput(amount, currency);
     }
   }
 
   /// The reason this split cannot be saved, or null when it can.
   /// [paidMinor] is what the owner paid out of their own account.
   String? validate({required int paidMinor}) {
+    for (final field in [share, for (final r in rows) r.amount]) {
+      final problem = Money.inputError(field.text, currency);
+      if (problem != null) return problem;
+    }
     final total = shareMinor;
     if (total <= 0) return 'Enter how much the split is for.';
     if (kind == DebtKind.owedToYou && total > paidMinor) {
       return 'The part owed back cannot exceed what you paid.';
     }
     if (rows.isEmpty) return null;
-    if (rows.any((r) => r.amountMinor <= 0)) {
+    if (rows.any((r) => r.typed(currency) <= 0)) {
       return 'Give everyone on the split an amount, or remove them.';
     }
     if (unassignedMinor != 0) {
@@ -116,7 +126,7 @@ final class SplitDraft {
 
   List<TxnSplit> toSplits() => [
     for (final r in rows)
-      TxnSplit(personId: r.personId, amountMinor: r.amountMinor),
+      TxnSplit(personId: r.personId, amountMinor: r.typed(currency)),
   ];
 }
 
@@ -129,7 +139,6 @@ class SplitFields extends StatelessWidget {
     required this.draft,
     required this.nameFor,
     required this.paidMinor,
-    required this.code,
     required this.onAddPerson,
     required this.onChanged,
     super.key,
@@ -142,7 +151,7 @@ class SplitFields extends StatelessWidget {
 
   /// What the owner paid out of their own account (the Amount field).
   final int paidMinor;
-  final String code;
+  Currency get currency => draft.currency;
 
   /// Opens the person picker; the editor adds the result to [draft].
   final VoidCallback onAddPerson;
@@ -185,13 +194,18 @@ class SplitFields extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         TextField(
           controller: draft.share,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          keyboardType: TextInputType.numberWithOptions(
+            decimal: currency.digits > 0,
+          ),
           style: AppTextStyles.number.copyWith(color: c.textPrimary),
           decoration: InputDecoration(
             labelText: _receivable
                 ? 'Amount owed back to you'
                 : 'Amount you owe',
-            prefixText: '${Money.symbol(code).trim()} ',
+            prefixText: Money.prefix(currency),
+            suffixText: Money.suffix(currency),
+            errorText: Money.inputError(draft.share.text, currency),
+            errorMaxLines: 3,
             helperMaxLines: 2,
             helperText: _receivable
                 ? 'The part of what you paid that comes back to you'
@@ -235,7 +249,7 @@ class SplitFields extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 160),
                 child: AmountText(
                   _yourShareMinor,
-                  code: code,
+                  currency: currency,
                   style: AppTextStyles.number,
                   alignment: AlignmentDirectional.centerEnd,
                 ),
@@ -253,7 +267,7 @@ class SplitFields extends StatelessWidget {
           _PersonAmountRow(
             name: nameFor(rows[i].personId),
             controller: rows[i].amount,
-            code: code,
+            currency: currency,
             onRemove: () {
               draft.removeAt(i);
               onChanged();
@@ -290,8 +304,8 @@ class SplitFields extends StatelessWidget {
         _Remaining(
           unassignedMinor: _unassignedMinor,
           anyPeople: rows.isNotEmpty,
-          blankRows: rows.where((r) => r.amountMinor <= 0).length,
-          code: code,
+          blankRows: rows.where((r) => r.typed(currency) <= 0).length,
+          currency: currency,
         ),
       ],
     );
@@ -302,14 +316,14 @@ class _PersonAmountRow extends StatelessWidget {
   const _PersonAmountRow({
     required this.name,
     required this.controller,
-    required this.code,
+    required this.currency,
     required this.onRemove,
     required this.onChanged,
   });
 
   final String name;
   final TextEditingController controller;
-  final String code;
+  final Currency currency;
   final VoidCallback onRemove;
   final VoidCallback onChanged;
 
@@ -333,13 +347,16 @@ class _PersonAmountRow extends StatelessWidget {
           Expanded(
             child: TextField(
               controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              keyboardType: TextInputType.numberWithOptions(
+                decimal: currency.digits > 0,
               ),
               style: AppTextStyles.number.copyWith(color: c.textPrimary),
               decoration: InputDecoration(
                 labelText: name,
-                prefixText: '${Money.symbol(code).trim()} ',
+                prefixText: Money.prefix(currency),
+                suffixText: Money.suffix(currency),
+                errorText: Money.inputError(controller.text, currency),
+                errorMaxLines: 3,
               ),
               onChanged: (_) => onChanged(),
             ),
@@ -362,7 +379,7 @@ class _Remaining extends StatelessWidget {
     required this.unassignedMinor,
     required this.anyPeople,
     required this.blankRows,
-    required this.code,
+    required this.currency,
   });
 
   final int unassignedMinor;
@@ -370,7 +387,7 @@ class _Remaining extends StatelessWidget {
 
   /// People on the split who have no amount yet.
   final int blankRows;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -389,7 +406,7 @@ class _Remaining extends StatelessWidget {
         style: text.copyWith(color: c.negative),
       );
     }
-    final amount = Money.format(unassignedMinor.abs(), code: code);
+    final amount = Money.format(unassignedMinor.abs(), currency);
     final (line, color) = switch (unassignedMinor) {
       0 => ('Fully assigned.', c.positive),
       > 0 => ('$amount still to assign.', c.negative),

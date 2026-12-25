@@ -8,7 +8,7 @@ import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/logic/settle_match.dart';
 import 'package:budgetly/src/core/logic/split_text.dart';
 import 'package:budgetly/src/core/models/txn.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 import 'package:budgetly/src/features/people/settle_suggestions.dart';
@@ -31,7 +31,7 @@ class _SettlementCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final code = data.currencyCode;
+    final currency = data.currency;
     final original = txn.reimbursesTxnId == null
         ? null
         : data.txnById(txn.reimbursesTxnId!);
@@ -55,7 +55,7 @@ class _SettlementCard extends StatelessWidget {
               'It clears the oldest debt first.',
             ),
             trailing: MoneyTrailing(
-              amount: Money.format(txn.amountMinor, code: code),
+              amount: Money.format(txn.amountMinor, currency),
             ),
           ),
           ListTile(
@@ -90,7 +90,7 @@ class _SplitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final code = data.currencyCode;
+    final currency = data.currency;
     final person = SplitText.personLabel(txn.counterparty);
     final receivable = txn.reimbursableMinor > 0;
     final people = txn.splits;
@@ -105,13 +105,13 @@ class _SplitCard extends StatelessWidget {
             leading: const Icon(Icons.call_split),
             title: Text(receivable ? 'Owed back to you' : 'You owe $person'),
             subtitle: Text(
-              '${SplitText.describe(txn, code)}\n'
-              '${Money.format(original - open, code: code)} of '
-              '${Money.format(original, code: code)} settled',
+              '${SplitText.describe(txn, (m) => Money.format(m, currency))}\n'
+              '${Money.format(original - open, currency)} of '
+              '${Money.format(original, currency)} settled',
             ),
             isThreeLine: true,
             trailing: MoneyTrailing(
-              amount: Money.format(open, code: code),
+              amount: Money.format(open, currency),
               secondary: 'left',
             ),
           ),
@@ -133,7 +133,7 @@ class _SplitCard extends StatelessWidget {
                 leading: const Icon(Icons.people_outline, size: 20),
                 title: Text(
                   '${data.personById(s.personId)?.name ?? PeopleLedger.unnamedLabel}'
-                  ' · ${Money.format(s.amountMinor, code: code)}',
+                  ' · ${Money.format(s.amountMinor, currency)}',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push(
@@ -176,7 +176,7 @@ class TxnSettleLinkSection extends ConsumerWidget {
         suggestions: suggestions,
         selectedKey: null,
         amountMinor: txn.amountMinor,
-        code: data.currencyCode,
+        currency: data.currency,
         onChanged: (s) async {
           if (s == null) return;
           final router = GoRouter.of(context);
@@ -185,7 +185,7 @@ class TxnSettleLinkSection extends ConsumerWidget {
             builder: (ctx) => AlertDialog(
               title: Text('Settle with ${s.position.name}?'),
               content: Text(
-                '${SettleSuggestionPicker.outcomeText(s, txn.amountMinor, data.currencyCode)} '
+                '${SettleSuggestionPicker.outcomeText(s, txn.amountMinor, data.currency)} '
                 'This stops counting as '
                 '${txn.type == TxnType.income ? 'income' : 'spending'}.',
               ),

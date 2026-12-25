@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:core_ui/core_ui.dart';
 import 'dart:typed_data';
 
@@ -55,7 +56,6 @@ class _FakeCaptureService implements CaptureService {
   _FakeCaptureService(this.queue);
 
   List<String> queue;
-  bool cleared = false;
 
   @override
   bool get supported => true;
@@ -64,19 +64,17 @@ class _FakeCaptureService implements CaptureService {
   Future<bool> isEnabled() async => true;
 
   @override
+  Future<void> setAvailable(bool available) async {}
+
+  @override
   Future<void> openSettings() async {}
 
   @override
   Future<List<String>> getPending() async => queue;
 
   @override
-  Future<void> remove(String text) async => queue.remove(text);
-
-  @override
-  Future<void> clear() async {
-    cleared = true;
-    queue = [];
-  }
+  Future<void> remove(List<String> saved) async =>
+      queue = queue.where((text) => !saved.contains(text)).toList();
 }
 
 void main() {
@@ -133,6 +131,7 @@ void main() {
   }
 
   final seed = AppData(
+    currency: Currencies.pkr,
     accounts: [
       Account(
         id: 'bank',

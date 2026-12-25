@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/balances.dart';
@@ -68,6 +69,7 @@ void main() {
       settlement: true,
     );
     final data = AppData(
+      currency: Currencies.pkr,
       accounts: [_account('cash', opening: 10000)],
       txns: [bill, repayment],
     );
@@ -114,6 +116,7 @@ void main() {
         settlement: true,
       );
       final d = AppData(
+        currency: Currencies.pkr,
         accounts: [_account('cash', opening: 10000)],
         txns: [owed, paidBack],
       );
@@ -168,7 +171,7 @@ void main() {
         counterparty: 'Ali',
       );
       expect(
-        SplitText.describe(t, 'PKR'),
+        SplitText.describe(t, (m) => Money.format(m, Currencies.pkr)),
         'Your share Rs 500 · you paid Rs 1,000 · Rs 500 owed by Ali',
       );
     });
@@ -176,6 +179,7 @@ void main() {
 
   group('Per-person positions', () {
     final data = AppData(
+      currency: Currencies.pkr,
       accounts: [_account('cash')],
       txns: [
         _txn(
@@ -208,6 +212,7 @@ void main() {
 
     test('names are matched case-insensitively and offered for reuse', () {
       final mixed = AppData(
+        currency: Currencies.pkr,
         txns: [
           ...data.txns,
           _txn(
@@ -226,6 +231,7 @@ void main() {
 
     test('unnamed splits collect under one bucket that still settles', () {
       final legacy = AppData(
+        currency: Currencies.pkr,
         txns: [
           _txn(
             id: 'old',
@@ -272,6 +278,7 @@ void main() {
 
     test('a part payment clears the oldest debts first', () {
       final data = AppData(
+        currency: Currencies.pkr,
         txns: [
           ...debts(),
           _txn(
@@ -295,6 +302,7 @@ void main() {
 
     test('a settlement never over-clears', () {
       final data = AppData(
+        currency: Currencies.pkr,
         txns: [
           ...debts(),
           _txn(
@@ -312,6 +320,7 @@ void main() {
 
     test('a targeted legacy repayment hits its own transaction first', () {
       final data = AppData(
+        currency: Currencies.pkr,
         txns: [
           ...debts(),
           _txn(
@@ -333,6 +342,7 @@ void main() {
 
     test('excess from a targeted repayment spills to the oldest debt', () {
       final data = AppData(
+        currency: Currencies.pkr,
         txns: [
           ...debts(),
           _txn(
@@ -354,6 +364,7 @@ void main() {
 
     test('the two directions are settled independently', () {
       final data = AppData(
+        currency: Currencies.pkr,
         txns: [
           _txn(
             id: 'they-owe',

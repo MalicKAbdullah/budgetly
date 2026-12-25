@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'dart:typed_data';
 
 import 'package:core_storage/core_storage.dart';
@@ -58,6 +59,7 @@ void main() {
 
   // Six and seven figures: the sizes the owner actually deals in.
   final seed = AppData(
+    currency: Currencies.pkr,
     accounts: [
       Account(
         id: 'bank',

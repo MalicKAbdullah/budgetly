@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
 enum TxnDirection { debit, credit }
@@ -75,6 +76,14 @@ abstract final class SmsParser {
     ' paid ',
   ];
 
+  /// Alerts are read only in the formats above, which are all rupee alerts.
+  static bool supports(Currency currency) => currency == Currencies.pkr;
+
+  /// Why capture is off, for an owner whose currency it does not read.
+  static String unsupportedReason(Currency currency) =>
+      'Budgetly can only read Pakistani rupee (PKR) bank alerts. Your '
+      'currency is ${currency.code}, so add transactions by hand.';
+
   static TxnCandidate? parse({
     required String sender,
     required String body,
@@ -109,9 +118,11 @@ abstract final class SmsParser {
   static int? _amountMinor(String body) {
     final m = _amountRe.firstMatch(body);
     if (m == null) return null;
-    final value = double.tryParse(m.group(1)!.replaceAll(',', ''));
-    if (value == null || value <= 0) return null;
-    return (value * 100).round();
+    // Bank alerts are written one way, whatever the phone's locale.
+    final value = NumberStyle.of(
+      'en',
+    ).parse(m.group(1)!.replaceAll(',', ''), Currencies.pkr.digits);
+    return value == null || value <= 0 ? null : value;
   }
 
   static String? _capture(RegExp re, String body) {

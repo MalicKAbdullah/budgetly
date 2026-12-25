@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/models/account.dart';
 import 'package:budgetly/src/core/models/captured_notice.dart';
@@ -55,6 +56,7 @@ AppData galleryData() {
   ];
 
   return AppData(
+    currency: Currencies.pkr,
     accounts: [
       Account(
         id: 'bank',

@@ -14,7 +14,10 @@ import 'package:budgetly/src/core/models/category.dart';
 import 'package:budgetly/src/core/models/person.dart';
 import 'package:budgetly/src/core/models/recurring_template.dart';
 import 'package:budgetly/src/core/models/txn.dart';
+import 'package:budgetly/src/core/money/currency.dart';
+import 'package:budgetly/src/core/money/currency_change.dart';
 import 'package:budgetly/src/core/providers.dart';
+import 'package:budgetly/src/features/capture/sms_parser.dart';
 import 'package:uuid/uuid.dart';
 
 /// Holds the decrypted in-memory snapshot and persists (encrypt + write) after
@@ -26,6 +29,9 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
   Future<AppData> build() async {
     ref.onDispose(() => _backupDebounce?.cancel());
     final data = await ref.watch(budgetlyStoreProvider).load();
+    // Without a vault no currency has been chosen, so there is no dataset yet:
+    // the state stays loading until [start] writes one.
+    if (data == null) return Completer<AppData>().future;
     // Register the people the typed names refer to. Idempotent: it returns the
     // same instance once there is nothing left to migrate, so a vault that is
     // already current is never rewritten.
@@ -45,11 +51,12 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
     }
 
     // Drain whatever the native listener queued while the app was closed.
-    final drained = await _drainNativeQueue();
+    final drained = await _drainNativeQueue(data.currency);
     next = _withDrained(next, drained);
 
-    if (identical(next, data)) return data;
-    await ref.read(budgetlyStoreProvider).save(next);
+    if (!identical(next, data)) {
+      await ref.read(budgetlyStoreProvider).save(next);
+    }
     // Only after the notices are safely persisted — a crash between the two
     // leaves them in the native queue to be drained again, never lost.
     await _clearNativeQueue(drained);
@@ -78,6 +85,32 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
       if (!config.isReady) return;
       await service.backupNow(ref.read(budgetlyBackupProducerProvider));
     });
+  }
+
+  // -- Currency -----------------------------------------------------------
+
+  /// Creates the vault of a new owner in [currency].
+  Future<void> start(Currency currency) async {
+    await ref.read(budgetlyStoreProvider).save(AppData(currency: currency));
+    ref.invalidateSelf();
+    await future;
+  }
+
+  /// Relabels everything to [currency] in a single vault write; see
+  /// [CurrencyChange].
+  Future<void> changeCurrency(Currency currency) async {
+    // Alerts already queued are kept before rupee capture goes away.
+    await ingestNativeQueue();
+    final before = _data;
+    final next = CurrencyChange(before, currency).after;
+    state = AsyncData<AppData>(next);
+    try {
+      await ref.read(budgetlyStoreProvider).save(next);
+    } catch (_) {
+      state = AsyncData<AppData>(before);
+      rethrow;
+    }
+    _scheduleAutoBackup();
   }
 
   // -- Accounts -----------------------------------------------------------
@@ -252,7 +285,7 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
   /// clears the native side. Safe to call repeatedly — already-known raw text
   /// is skipped.
   Future<void> ingestNativeQueue() async {
-    final drained = await _drainNativeQueue();
+    final drained = await _drainNativeQueue(_data.currency);
     final next = _withDrained(_data, drained);
     if (!identical(next, _data)) await _commit(next);
     await _clearNativeQueue(drained);
@@ -286,14 +319,18 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
     ),
   );
 
-  Future<List<String>> _drainNativeQueue() async {
-    final capture = ref.read(captureServiceProvider);
-    if (!capture.supported || !await capture.isEnabled()) return const [];
-    return capture.getPending();
+  Future<List<String>> _drainNativeQueue(Currency currency) async {
+    // Read whatever the currency and the notification access: reading seals a
+    // queue kept unencrypted by versions up to 0.27.0, and turning access off
+    // does not withdraw what was already captured. Only a currency whose
+    // alerts can be read takes them in; otherwise they stay queued.
+    final pending = await ref.read(captureServiceProvider).getPending();
+    return SmsParser.supports(currency) ? pending : const [];
   }
 
   Future<void> _clearNativeQueue(List<String> drained) async {
-    if (drained.isNotEmpty) await ref.read(captureServiceProvider).clear();
+    if (drained.isEmpty) return;
+    await ref.read(captureServiceProvider).remove(drained);
   }
 
   AppData _withDrained(AppData base, List<String> drained) {

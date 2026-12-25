@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -78,7 +79,7 @@ void main() {
       final data = AppData.fromJson(
         jsonDecode(oldVaultJson) as Map<String, dynamic>,
       );
-      expect(data.currencyCode, 'PKR');
+      expect(data.currency, Currencies.pkr);
       expect(data.accounts.single.id, 'cash');
       expect(data.categories.single.name, 'Groceries');
       expect(data.txns.single.note, 'Milk');
@@ -102,6 +103,7 @@ void main() {
 
     test('a vault with notices round-trips them', () {
       final data = AppData(
+        currency: Currencies.pkr,
         capturedNotices: [
           CapturedNotice(id: 'n1', rawText: 'PKR 1 sent to A', capturedAt: now),
         ],

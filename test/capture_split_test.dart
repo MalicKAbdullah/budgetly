@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/balances.dart';
@@ -35,7 +36,7 @@ void main() {
 
   group('CaptureSplitDraft', () {
     CaptureSplitDraft draftFor(List<String> people) {
-      final d = CaptureSplitDraft()
+      final d = CaptureSplitDraft(Currencies.pkr)
         ..start(totalMinor: 300000, categoryId: 'food');
       people.forEach(d.addPerson);
       return d;
@@ -82,7 +83,7 @@ void main() {
         ..people[0].amount.text = '1000'
         ..categories[0].amount.text = '0'
         ..fillRest(0, 300000);
-      expect(d.categories[0].amountMinor, 200000);
+      expect(d.categories[0].amount.text, '2000');
       expect(d.plan(300000).remainingMinor, 0);
     });
   });
@@ -129,6 +130,7 @@ void main() {
       createdAt: now,
     );
     AppData seed(List<Txn> txns) => AppData(
+      currency: Currencies.pkr,
       accounts: [
         Account(
           id: 'bank',

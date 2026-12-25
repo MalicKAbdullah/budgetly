@@ -1,3 +1,4 @@
+import 'package:core_star/core_star.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
@@ -6,12 +7,13 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/state/category_filter.dart';
 import 'package:budgetly/src/core/store_build.dart';
 import 'package:budgetly/src/core/widgets/period_filter_bar.dart';
 import 'package:budgetly/src/core/widgets/txn_tile.dart';
+import 'package:budgetly/src/features/dashboard/star_ready_provider.dart';
 import 'package:budgetly/src/features/dashboard/widgets/dashboard_banners.dart';
 import 'package:budgetly/src/features/dashboard/widgets/dashboard_cards.dart';
 import 'package:budgetly/src/features/dashboard/widgets/savings_card.dart';
@@ -81,11 +83,10 @@ class _Body extends ConsumerWidget {
 
     final now = DateTime.now();
     final month = DateTime(now.year, now.month);
-    final code = data.currencyCode;
+    final currency = data.currency;
     final filter = ref.watch(periodFilterProvider);
-    final summary = ref.watch(
-      dashboardSummaryProvider(DateTime(now.year, now.month, now.day)),
-    );
+    final today = DateTime(now.year, now.month, now.day);
+    final summary = ref.watch(dashboardSummaryProvider(today));
     final (start, end) = (summary.start, summary.end);
     // Budgets stay monthly (a budget is a per-month figure).
     final budgetRows = summary.budgetRows;
@@ -121,16 +122,20 @@ class _Body extends ConsumerWidget {
               const SizedBox(height: AppSpacing.lg),
               const CaptureBanner(),
               if (!kStoreBuild) const UpdateCard(),
+              StarCard(
+                prompt: ref.watch(starPromptProvider),
+                ready: ref.watch(starReadyProvider(today)),
+              ),
               MonthHeroCard(
                 summary: summary,
-                code: code,
+                currency: currency,
                 onTap: () => context.go('/budgets'),
               ),
               const SizedBox(height: AppSpacing.smd),
               BudgetPair(
                 rows: budgetRows,
                 now: now,
-                code: code,
+                currency: currency,
                 onTap: () => context.go('/budgets'),
               ),
               if (people.isNotEmpty) ...[
@@ -138,7 +143,7 @@ class _Body extends ConsumerWidget {
                   people: people,
                   owedToYouMinor: summary.owedToYouMinor,
                   youOweMinor: summary.youOweMinor,
-                  code: code,
+                  currency: currency,
                 ),
                 const SizedBox(height: AppSpacing.smd),
               ],
@@ -182,14 +187,14 @@ class _Body extends ConsumerWidget {
               SummaryCard(
                 spentMinor: summary.spentMinor,
                 incomeMinor: summary.incomeMinor,
-                code: code,
+                currency: currency,
                 onTap: () => context.go('/transactions'),
               ),
               const SizedBox(height: AppSpacing.smd),
               CategoryBreakdown(
                 data: data,
                 sorted: summary.spendByCategory,
-                code: code,
+                currency: currency,
                 onSelect: (categoryId) {
                   // One tap answers "what did I spend this on": narrow every
                   // screen to that category, then land on the list.
@@ -202,13 +207,13 @@ class _Body extends ConsumerWidget {
                 buckets: summary.buckets,
                 title: 'Spending by ${_bucketNoun(start, end)}',
                 unit: 'per ${_bucketNoun(start, end)}',
-                code: code,
+                currency: currency,
                 onTap: () => context.go('/transactions'),
               ),
               const SizedBox(height: AppSpacing.smd),
               WeekCard(
                 summary: summary,
-                code: code,
+                currency: currency,
                 onTap: () => context.go('/transactions'),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -217,13 +222,13 @@ class _Body extends ConsumerWidget {
                 actionLabel: 'Accounts',
                 onAction: () => context.push('/accounts'),
               ),
-              SavingsCard(position: summary.savings, code: code),
+              SavingsCard(position: summary.savings, currency: currency),
               AccountsCard(
                 data: data,
                 flows: summary.accountFlows,
                 balances: summary.accountBalances,
                 netWorthMinor: summary.netWorthMinor,
-                code: code,
+                currency: currency,
                 onTap: () => context.push('/accounts'),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -248,7 +253,7 @@ class _Body extends ConsumerWidget {
                         for (final row in budgetRows.take(5))
                           InkWell(
                             onTap: () => context.go('/budgets'),
-                            child: BudgetRow(spend: row, code: code),
+                            child: BudgetRow(spend: row, currency: currency),
                           ),
                       ],
                     ),
@@ -333,12 +338,12 @@ class _PeopleSection extends StatelessWidget {
     required this.people,
     required this.owedToYouMinor,
     required this.youOweMinor,
-    required this.code,
+    required this.currency,
   });
   final List<PersonPosition> people;
   final int owedToYouMinor;
   final int youOweMinor;
-  final String code;
+  final Currency currency;
 
   static const _shown = 3;
 
@@ -355,8 +360,8 @@ class _PeopleSection extends StatelessWidget {
         SectionHeader(
           title: 'Settle up',
           subtitle: [
-            if (owed > 0) '${Money.format(owed, code: code)} owed to you',
-            if (owe > 0) 'you owe ${Money.format(owe, code: code)}',
+            if (owed > 0) '${Money.format(owed, currency)} owed to you',
+            if (owe > 0) 'you owe ${Money.format(owe, currency)}',
           ].join(' · '),
           actionLabel: people.length > _shown
               ? 'All ${people.length}'
@@ -368,7 +373,7 @@ class _PeopleSection extends StatelessWidget {
             for (final p in sorted.take(_shown))
               PersonRow(
                 position: p,
-                code: code,
+                currency: currency,
                 onTap: () =>
                     context.push('/people/${PeopleLedger.routeKeyFor(p.key)}'),
               ),

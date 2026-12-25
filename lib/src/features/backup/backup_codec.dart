@@ -28,7 +28,10 @@ final class BackupCodec {
   final IKeyDerivation _kdf;
   final CipherService _cipher;
 
-  static const int formatVersion = 1;
+  /// The newest format this build reads. Version 2 marks a currency without
+  /// two decimal places, which version 1 readers would show wrongly by a
+  /// factor of ten or more; everything else is still written as version 1.
+  static const int formatVersion = 2;
   static const String fileExtension = 'budgetlybackup';
   static const int minPassphraseLength = 8;
 
@@ -46,7 +49,7 @@ final class BackupCodec {
     );
     key.fillRange(0, key.length, 0);
     return jsonEncode({
-      'formatVersion': formatVersion,
+      'formatVersion': data.currency.digits == 2 ? 1 : 2,
       'app': 'budgetly',
       'createdAt': createdAt.toIso8601String(),
       'accountCount': data.accounts.length,

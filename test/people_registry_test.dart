@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -330,6 +331,7 @@ void main() {
 
     test('a vault with nothing to migrate is not rewritten', () {
       final plain = AppData(
+        currency: Currencies.pkr,
         txns: [
           _split(id: 'x', date: start, amountMinor: 500, reimbursableMinor: 0),
         ],
@@ -358,6 +360,7 @@ void main() {
 
     // One bill, three friends, plus a later bill with Ali only.
     final data = AppData(
+      currency: Currencies.pkr,
       people: [ali, sara, omar],
       txns: [
         _split(
@@ -445,6 +448,7 @@ void main() {
 
     test('a registered person with no splits still has a row', () {
       final fresh = AppData(
+        currency: Currencies.pkr,
         people: [const Person(id: 'p9', name: 'Zara')],
       );
       final zara = PeopleLedger.forKey(fresh, 'p9')!;
@@ -457,6 +461,7 @@ void main() {
       expect(PeopleLedger.txnCountFor(data, 'p1'), 2);
       expect(PeopleLedger.txnCountFor(data, 'p3'), 1);
       final fresh = AppData(
+        currency: Currencies.pkr,
         people: [const Person(id: 'p9', name: 'Zara')],
       );
       expect(PeopleLedger.txnCountFor(fresh, 'p9'), 0);

@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:core_storage/core_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
@@ -88,7 +89,10 @@ void main() {
 
   group('Bucket generation', () {
     test('a single day produces one bucket', () {
-      final data = AppData(txns: [_expense('a', DateTime(2026, 7, 4), 500)]);
+      final data = AppData(
+        currency: Currencies.pkr,
+        txns: [_expense('a', DateTime(2026, 7, 4), 500)],
+      );
       final buckets = DashboardFlow.spendBuckets(
         data,
         DateTime(2026, 7, 4),
@@ -100,7 +104,7 @@ void main() {
 
     test('an empty single day still produces one bucket', () {
       final buckets = DashboardFlow.spendBuckets(
-        const AppData(),
+        const AppData(currency: Currencies.pkr),
         DateTime(2026, 7, 4),
         DateTime(2026, 7, 4),
       );
@@ -109,7 +113,10 @@ void main() {
     });
 
     test('a short range buckets by day', () {
-      final data = AppData(txns: [_expense('a', DateTime(2026, 7, 2), 700)]);
+      final data = AppData(
+        currency: Currencies.pkr,
+        txns: [_expense('a', DateTime(2026, 7, 2), 700)],
+      );
       final buckets = DashboardFlow.spendBuckets(
         data,
         DateTime(2026, 7, 1),
@@ -121,6 +128,7 @@ void main() {
 
     test('a multi-month range buckets by month', () {
       final data = AppData(
+        currency: Currencies.pkr,
         txns: [
           _expense('a', DateTime(2026, 1, 5), 100),
           _expense('b', DateTime(2026, 6, 5), 200),
@@ -138,6 +146,7 @@ void main() {
 
     test('a multi-year range buckets by year and never explodes', () {
       final data = AppData(
+        currency: Currencies.pkr,
         txns: [
           _expense('a', DateTime(2019, 3, 1), 100),
           _expense('b', DateTime(2026, 3, 1), 300),
@@ -155,12 +164,17 @@ void main() {
 
     test('all time over an empty dataset is one harmless bucket', () {
       final (s, e) = const PeriodFilter(PeriodPreset.allTime).resolve(now);
-      final buckets = DashboardFlow.spendBuckets(const AppData(), s, e);
+      final buckets = DashboardFlow.spendBuckets(
+        const AppData(currency: Currencies.pkr),
+        s,
+        e,
+      );
       expect(buckets, isNotEmpty);
     });
 
     test('settlements never appear as spending in a bucket', () {
       final data = AppData(
+        currency: Currencies.pkr,
         txns: [
           Txn(
             id: 's',

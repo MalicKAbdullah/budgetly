@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/models/captured_notice.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 import 'package:budgetly/src/features/capture/review_sheet.dart';
@@ -33,7 +33,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
 
   Future<void> _refresh() async {
     final capture = ref.read(captureServiceProvider);
-    final supported = capture.supported;
+    final currency = ref.read(appDataProvider).valueOrNull?.currency;
+    final supported =
+        capture.supported && currency != null && SmsParser.supports(currency);
     final enabled = supported && await capture.isEnabled();
     if (!mounted) return;
     setState(() {
@@ -72,6 +74,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
         .toList()
         .reversed
         .toList();
+    final readable = SmsParser.supports(data.currency);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.gutter,
@@ -80,33 +83,43 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
         AppSpacing.xl,
       ),
       children: [
-        if (_supported) ...[
+        if (!readable) ...[
+          AppBanner(
+            icon: Icons.notifications_off_outlined,
+            title: 'Auto-capture is not available',
+            message: SmsParser.unsupportedReason(data.currency),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ] else if (_supported) ...[
           _statusCard(),
           const SizedBox(height: AppSpacing.sm),
         ],
-        SectionHeader(
-          title: 'Needs review${pending.isEmpty ? '' : ' (${pending.length})'}',
-          subtitle: pending.isEmpty
-              ? null
-              : 'Confirm each one before it reaches your books',
-        ),
-        if (pending.isEmpty)
-          const VaultCard(
-            child: AppEmptyState(
-              compact: true,
-              icon: Icons.inbox_outlined,
-              title: 'Nothing to review',
-              message: 'New bank or wallet alerts will show up here.',
-            ),
-          )
-        else
-          // Each alert is its own decision, so every one gets its own card.
-          for (final n in pending)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.smd),
-              child: _PendingCard(notice: n, currencyCode: data.currencyCode),
-            ),
-        const SizedBox(height: AppSpacing.md),
+        if (readable) ...[
+          SectionHeader(
+            title:
+                'Needs review${pending.isEmpty ? '' : ' (${pending.length})'}',
+            subtitle: pending.isEmpty
+                ? null
+                : 'Confirm each one before it reaches your books',
+          ),
+          if (pending.isEmpty)
+            const VaultCard(
+              child: AppEmptyState(
+                compact: true,
+                icon: Icons.inbox_outlined,
+                title: 'Nothing to review',
+                message: 'New bank or wallet alerts will show up here.',
+              ),
+            )
+          else
+            // Each alert is its own decision, so every one gets its own card.
+            for (final n in pending)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.smd),
+                child: _PendingCard(notice: n, currency: data.currency),
+              ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         const SectionHeader(title: 'History'),
         if (history.isEmpty)
           const VaultCard(
@@ -183,10 +196,10 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
 
 /// One alert awaiting a decision. Tapping anywhere opens the review sheet.
 class _PendingCard extends StatelessWidget {
-  const _PendingCard({required this.notice, required this.currencyCode});
+  const _PendingCard({required this.notice, required this.currency});
 
   final CapturedNotice notice;
-  final String currencyCode;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -263,7 +276,7 @@ class _PendingCard extends StatelessWidget {
                     ? const SizedBox.shrink()
                     : AmountText(
                         debit ? -parsed.amountMinor : parsed.amountMinor,
-                        code: currencyCode,
+                        currency: currency,
                         style: AppTextStyles.numberLarge,
                         tone: debit ? MoneyTone.neutral : MoneyTone.signed,
                         showPlus: !debit,
@@ -310,7 +323,7 @@ class _HistoryRow extends StatelessWidget {
               )?.merchant ??
               'Bank alert')
         : '${txn.type.label} · '
-              '${Money.format(txn.amountMinor, code: data.currencyCode)}';
+              '${Money.format(txn.amountMinor, data.currency)}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -362,7 +375,7 @@ class _HistoryRow extends StatelessWidget {
                     color: c.textSecondary,
                   ),
                 ),
-                if (!added)
+                if (!added && SmsParser.supports(data.currency))
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(

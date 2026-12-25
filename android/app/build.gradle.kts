@@ -71,4 +71,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    testImplementation("junit:junit:4.13.2")
+    // android.jar only stubs org.json; this is the same API for the JVM tests.
+    testImplementation("org.json:json:20250107")
 }

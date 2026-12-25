@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/money/money.dart';
 import 'dart:math';
 
 import 'package:budgetly/src/core/data/app_data.dart';
@@ -159,6 +160,7 @@ AppData perfData({required DateTime today, int txnCount = 5000, int seed = 7}) {
   }
 
   return AppData(
+    currency: Currencies.pkr,
     accounts: accounts,
     categories: categories,
     people: people,

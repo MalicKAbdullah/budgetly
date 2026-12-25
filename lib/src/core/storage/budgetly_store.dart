@@ -42,9 +42,10 @@ final class BudgetlyStore {
   /// in call order, so an older snapshot can never land after a newer one.
   Future<void> _lastWrite = Future.value();
 
-  Future<AppData> load() async {
+  /// The stored dataset, or null when there is no vault yet.
+  Future<AppData?> load() async {
     final bytes = await _file.read();
-    if (bytes == null) return const AppData();
+    if (bytes == null) return null;
     final key = await _keyStore.obtainKey();
     final watch = Stopwatch()..start();
     final data = await _decodeOn(_worker, _cipher, bytes, key);

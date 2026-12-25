@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
 import 'package:budgetly/src/core/logic/dashboard_summary.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/widgets/category_visual.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 import 'package:budgetly/src/core/widgets/progress_bar.dart';
@@ -19,13 +19,13 @@ import 'package:budgetly/src/core/widgets/progress_bar.dart';
 class MonthHeroCard extends StatelessWidget {
   const MonthHeroCard({
     required this.summary,
-    required this.code,
+    required this.currency,
     this.onTap,
     super.key,
   });
 
   final DashboardSummary summary;
-  final String code;
+  final Currency currency;
   final VoidCallback? onTap;
 
   @override
@@ -47,7 +47,7 @@ class MonthHeroCard extends StatelessWidget {
     final lastSpent = summary.lastMonthToDateSpentMinor;
     final delta = lastSpent == 0 ? null : (spent - lastSpent) * 100 / lastSpent;
 
-    String fmt(int minor) => Money.format(minor, code: code);
+    String fmt(int minor) => Money.format(minor, currency);
     final saved = income > 0 ? ((income - spent) * 100 / income).round() : null;
 
     final Widget? lead;
@@ -64,7 +64,7 @@ class MonthHeroCard extends StatelessWidget {
     } else if (left > 0) {
       lead = AmountText(
         left ~/ daysLeft,
-        code: code,
+        currency: currency,
         style: AppTextStyles.numberMedium,
         color: c.accent,
       );
@@ -88,7 +88,7 @@ class MonthHeroCard extends StatelessWidget {
       ),
       value: AmountText(
         hasBudget ? left : spent,
-        code: code,
+        currency: currency,
         style: AppTextStyles.hero,
         color: hasBudget && left < 0 ? c.negative : null,
       ),
@@ -126,14 +126,14 @@ class BudgetPair extends StatelessWidget {
   const BudgetPair({
     required this.rows,
     required this.now,
-    required this.code,
+    required this.currency,
     required this.onTap,
     super.key,
   });
 
   final List<CategorySpend> rows;
   final DateTime now;
-  final String code;
+  final Currency currency;
   final VoidCallback onTap;
 
   /// Budgets over their limit, at 80 % or more of it, or at least half spent
@@ -166,12 +166,12 @@ class BudgetPair extends StatelessWidget {
       onTap: onTap,
       value: AmountText(
         s.spentMinor,
-        code: code,
+        currency: currency,
         style: AppTextStyles.numberMedium,
       ),
       caption: s.overBudget
-          ? '${Money.format(-s.remainingMinor, code: code)} over'
-          : '${Money.format(s.remainingMinor, code: code)} left',
+          ? '${Money.format(-s.remainingMinor, currency)} over'
+          : '${Money.format(s.remainingMinor, currency)} left',
       visual: ProgressBar(value: s.spentMinor / s.budgetMinor, marker: pace),
     );
 
@@ -211,13 +211,13 @@ class BudgetPair extends StatelessWidget {
 class WeekCard extends StatelessWidget {
   const WeekCard({
     required this.summary,
-    required this.code,
+    required this.currency,
     this.onTap,
     super.key,
   });
 
   final DashboardSummary summary;
-  final String code;
+  final Currency currency;
   final VoidCallback? onTap;
 
   @override
@@ -251,12 +251,16 @@ class WeekCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          AmountText(total, code: code, style: AppTextStyles.numberLarge),
+          AmountText(
+            total,
+            currency: currency,
+            style: AppTextStyles.numberLarge,
+          ),
           const SizedBox(height: AppSpacing.mdl),
           Semantics(
             label: 'Spending per day, last seven days',
             child: MiniBarChart(
-              values: [for (final v in values) v / 100],
+              values: [for (final v in values) v.toDouble()],
               labels: [for (final d in days) DateFormat.E().format(d)[0]],
               highlightIndex: 6,
             ),

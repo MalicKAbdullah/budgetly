@@ -1,28 +1,25 @@
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/models/txn.dart';
-import 'package:budgetly/src/core/money.dart';
 
 /// Plain-language wording for split expenses and settlements, so a full bill
 /// the owner merely fronted can never be read as their own spending.
 abstract final class SplitText {
   /// One line spelling out the split, or null when there is nothing to spell
   /// out. Always leads with the owner's share — the real expense.
-  static String? describe(Txn t, String code) {
+  static String? describe(Txn t, String Function(int minor) money) {
     if (t.isSettlement || !t.isSplit) return null;
     final who = t.counterparty.trim();
-    final parts = <String>[
-      'Your share ${Money.format(t.ownShareMinor, code: code)}',
-    ];
+    final parts = <String>['Your share ${money(t.ownShareMinor)}'];
 
     if (t.amountMinor > 0) {
-      parts.add('you paid ${Money.format(t.amountMinor, code: code)}');
+      parts.add('you paid ${money(t.amountMinor)}');
     }
     if (t.reimbursableMinor > 0) {
-      final owed = Money.format(t.reimbursableMinor, code: code);
+      final owed = money(t.reimbursableMinor);
       parts.add(who.isEmpty ? '$owed owed to you' : '$owed owed by $who');
     }
     if (t.payableMinor > 0) {
-      final owe = Money.format(t.payableMinor, code: code);
+      final owe = money(t.payableMinor);
       if (t.amountMinor == 0) {
         parts.add(who.isEmpty ? '$owe paid for you' : '$who paid');
       }

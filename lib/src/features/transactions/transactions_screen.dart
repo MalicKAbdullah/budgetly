@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/models/txn.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
+import 'package:budgetly/src/core/money/currency.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/state/category_filter.dart';
 import 'package:budgetly/src/core/state/txn_filters.dart';
@@ -91,7 +92,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final list = ref.watch(
       activityListProvider((filters: filters, start: start, end: end)),
     );
-    final code = data.currencyCode;
+    final currency = data.currency;
 
     return CustomScrollView(
       slivers: [
@@ -119,7 +120,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 count: list.count,
                 spent: list.spentMinor,
                 income: list.incomeMinor,
-                code: code,
+                currency: currency,
               ),
             ],
           ),
@@ -141,7 +142,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   child: TxnDayHeader(
                     day: day.day,
                     spentMinor: day.spentMinor,
-                    code: code,
+                    currency: currency,
                   ),
                 ),
                 SliverPadding(
@@ -249,7 +250,7 @@ class TxnDayHeader extends StatelessWidget {
   const TxnDayHeader({
     required this.day,
     required this.spentMinor,
-    required this.code,
+    required this.currency,
     super.key,
   });
 
@@ -257,7 +258,7 @@ class TxnDayHeader extends StatelessWidget {
 
   /// What the day cost the owner, by the same rule as the totals above.
   final int spentMinor;
-  final String code;
+  final Currency currency;
 
   String _label(DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
@@ -297,7 +298,7 @@ class TxnDayHeader extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 180),
               child: AmountText(
                 -spent,
-                code: code,
+                currency: currency,
                 style: AppTextStyles.numberSmall.copyWith(
                   color: c.textSecondary,
                 ),
@@ -318,13 +319,13 @@ class _Totals extends StatelessWidget {
     required this.count,
     required this.spent,
     required this.income,
-    required this.code,
+    required this.currency,
   });
 
   final int count;
   final int spent;
   final int income;
-  final String code;
+  final Currency currency;
 
   @override
   Widget build(BuildContext context) {
@@ -368,7 +369,7 @@ class _Totals extends StatelessWidget {
                   'Spent',
                   AmountText(
                     spent,
-                    code: code,
+                    currency: currency,
                     style: AppTextStyles.numberMedium,
                   ),
                 ),
@@ -377,7 +378,7 @@ class _Totals extends StatelessWidget {
                   'Income',
                   AmountText(
                     income,
-                    code: code,
+                    currency: currency,
                     style: AppTextStyles.numberMedium,
                     tone: MoneyTone.signed,
                   ),

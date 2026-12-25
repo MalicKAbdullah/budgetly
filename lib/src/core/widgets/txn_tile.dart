@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/split_text.dart';
 import 'package:budgetly/src/core/models/txn.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 import 'package:budgetly/src/core/widgets/category_visual.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
 
@@ -24,13 +24,16 @@ class TxnTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final code = data.currencyCode;
+    final currency = data.currency;
     final c = SuiteColors.of(context);
 
     final headline = txn.isSettlement || txn.type != TxnType.expense
         ? txn.amountMinor
         : txn.ownShareMinor;
-    final splitLine = SplitText.describe(txn, code);
+    final splitLine = SplitText.describe(
+      txn,
+      (minor) => Money.format(minor, currency),
+    );
     // Who is on it, when it is shared with more than one person — the
     // per-person amounts live on the transaction screen.
     final peopleLine = txn.splits.length > 1
@@ -110,11 +113,11 @@ class TxnTile extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      _amount(c, headline, code),
+                      _amount(c, headline, currency),
                       if (splitLine != null && txn.amountMinor != headline) ...[
                         const SizedBox(height: 2),
                         ValueText(
-                          'of ${Money.format(txn.amountMinor, code: code)}',
+                          'of ${Money.format(txn.amountMinor, currency)}',
                           style: AppTextStyles.caption,
                           color: c.textTertiary,
                           alignment: AlignmentDirectional.centerEnd,
@@ -148,13 +151,13 @@ class TxnTile extends StatelessWidget {
     };
   }
 
-  Widget _amount(SuiteColors c, int headline, String code) {
+  Widget _amount(SuiteColors c, int headline, Currency currency) {
     const style = AppTextStyles.number;
     const end = AlignmentDirectional.centerEnd;
     if (txn.isSettlement) {
       return AmountText(
         txn.type == TxnType.income ? headline : -headline,
-        code: code,
+        currency: currency,
         style: style,
         showPlus: true,
         color: c.textSecondary,
@@ -164,13 +167,13 @@ class TxnTile extends StatelessWidget {
     return switch (txn.type) {
       TxnType.expense => AmountText(
         -headline,
-        code: code,
+        currency: currency,
         style: style,
         alignment: end,
       ),
       TxnType.income => AmountText(
         headline,
-        code: code,
+        currency: currency,
         style: style,
         tone: MoneyTone.signed,
         showPlus: true,
@@ -178,7 +181,7 @@ class TxnTile extends StatelessWidget {
       ),
       TxnType.transfer => AmountText(
         headline,
-        code: code,
+        currency: currency,
         style: style,
         color: c.textSecondary,
         alignment: end,

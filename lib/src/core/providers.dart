@@ -8,12 +8,14 @@ import 'package:core_backup/core_backup.dart';
 import 'package:core_crypto/core_crypto.dart';
 import 'package:core_lock/core_lock.dart';
 import 'package:core_notify/core_notify.dart';
+import 'package:core_star/core_star.dart';
 import 'package:core_storage/core_storage.dart';
 import 'package:core_theme/core_theme.dart';
 import 'package:core_update/core_update.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:budgetly/src/core/app_info.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/data/app_data_notifier.dart';
 import 'package:budgetly/src/core/data/period_filter_store.dart';
@@ -29,6 +31,7 @@ import 'package:budgetly/src/core/storage/vault_file.dart';
 import 'package:budgetly/src/features/backup/backup_codec.dart';
 import 'package:budgetly/src/core/models/captured_notice.dart';
 import 'package:budgetly/src/features/capture/capture_service.dart';
+import 'package:budgetly/src/features/capture/sms_parser.dart';
 import 'package:budgetly/src/features/home_widget/home_widget_service.dart';
 import 'package:budgetly/src/features/home_widget/widget_snapshot.dart';
 import 'package:budgetly/src/features/notifications/budget_notifier.dart';
@@ -163,6 +166,10 @@ final deviceAuthAvailableProvider = FutureProvider<bool>(
   (ref) => ref.watch(deviceAuthProvider).canAuthenticate(),
 );
 
+/// True when there was no vault at launch, so the app opens on onboarding;
+/// main() overrides it.
+final needsOnboardingOnLaunchProvider = Provider<bool>((_) => false);
+
 /// Native notification-capture bridge (Android auto-import).
 final captureServiceProvider = Provider<CaptureService>(
   (_) => CaptureService(),
@@ -171,7 +178,7 @@ final captureServiceProvider = Provider<CaptureService>(
 // -- In-app update (core_update) ------------------------------------------
 
 final updateServiceProvider = Provider<IUpdateService>(
-  (_) => GithubUpdateService(owner: 'MalicKAbdullah', repo: 'budgetly'),
+  (_) => GithubUpdateService(owner: AppInfo.owner, repo: AppInfo.repo),
 );
 
 /// Secure-storage key for the auto-check preference.
@@ -199,6 +206,19 @@ final updateCheckProvider = FutureProvider<UpdateInfo?>((ref) async {
 /// Session-only dismissal of the update banner.
 final updateDismissedProvider = StateProvider<bool>((_) => false);
 
+/// The quiet request for a GitHub star (core_star).
+final starPromptProvider = Provider<StarPrompt>((ref) {
+  final prompt = StarPrompt(
+    const StarProject(
+      appName: AppInfo.name,
+      owner: AppInfo.owner,
+      repo: AppInfo.repo,
+    ),
+  );
+  ref.onDispose(prompt.dispose);
+  return prompt;
+});
+
 // -- Notifications (core_notify) ------------------------------------------
 
 /// Overridden in main() with an initialized [LocalNotify].
@@ -215,13 +235,14 @@ final budgetNotifierProvider = Provider<BudgetNotifier>(
 /// app data (the source of truth), so it updates itself on every add/dismiss.
 final pendingNoticesProvider = Provider<List<CapturedNotice>>((ref) {
   final data = ref.watch(appDataProvider).valueOrNull;
-  return data?.pendingNotices ?? const [];
+  if (data == null || !SmsParser.supports(data.currency)) return const [];
+  return data.pendingNotices;
 });
 
 /// Produces the encrypted `.budgetlybackup` bytes for the current dataset.
 final budgetlyBackupProducerProvider = Provider<BackupProducer>((ref) {
   return (passphrase) async {
-    final data = ref.read(appDataProvider).valueOrNull ?? const AppData();
+    final data = ref.read(appDataProvider).requireValue;
     final raw = await ref
         .read(backupCodecProvider)
         .encode(
@@ -275,6 +296,16 @@ final activityListProvider = Provider.autoDispose
       );
     });
 
+/// Turns the native alert listener off while the currency is one it cannot
+/// read, and back on when it can.
+final captureAvailabilitySyncProvider = Provider<void>((ref) {
+  final currency = ref.watch(
+    appDataProvider.select((a) => a.valueOrNull?.currency),
+  );
+  if (currency == null) return;
+  ref.read(captureServiceProvider).setAvailable(SmsParser.supports(currency));
+});
+
 /// Keeps the home-screen widgets in step with the vault: pushes a fresh
 /// snapshot on app start, after every data change and when the privacy
 /// toggle flips. Android only — the widgets are native RemoteViews.
@@ -292,7 +323,7 @@ final homeWidgetSyncProvider = Provider<void>((ref) {
       .push(
         WidgetSnapshot.fromSummary(
           summary,
-          code: data.currencyCode,
+          currency: data.currency,
           showAmounts: showAmounts,
         ),
       );

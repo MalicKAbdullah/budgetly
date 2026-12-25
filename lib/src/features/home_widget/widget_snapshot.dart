@@ -2,7 +2,7 @@ import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
 import 'package:budgetly/src/core/logic/dashboard_summary.dart';
 import 'package:budgetly/src/core/logic/people.dart';
-import 'package:budgetly/src/core/money.dart';
+import 'package:budgetly/src/core/money/money.dart';
 
 /// The aggregate numbers the home-screen widgets show, already formatted.
 /// Only totals ever leave the encrypted vault — never a transaction, note or
@@ -64,7 +64,7 @@ final class WidgetSnapshot {
     final month = DateTime(now.year, now.month);
     return WidgetSnapshot._of(
       month: month.month,
-      code: data.currencyCode,
+      currency: data.currency,
       spent: Budgets.totalSpentInMonthMinor(data, month),
       budget: Budgets.totalMonthlyBudgetMinor(data),
       categories: Budgets.byCategory(data, month),
@@ -77,11 +77,11 @@ final class WidgetSnapshot {
   /// figures the dashboard has already computed.
   factory WidgetSnapshot.fromSummary(
     DashboardSummary summary, {
-    required String code,
+    required Currency currency,
     required bool showAmounts,
   }) => WidgetSnapshot._of(
     month: summary.today.month,
-    code: code,
+    currency: currency,
     spent: summary.monthSpentMinor,
     budget: summary.monthlyBudgetMinor,
     categories: summary.budgetRows,
@@ -92,15 +92,14 @@ final class WidgetSnapshot {
   /// [categories] is most-spent first; rows with nothing spent are skipped.
   factory WidgetSnapshot._of({
     required int month,
-    required String code,
+    required Currency currency,
     required int spent,
     required int budget,
     required List<CategorySpend> categories,
     required int owed,
     required bool showAmounts,
   }) {
-    String fmt(int minor) =>
-        showAmounts ? Money.format(minor, code: code) : mask;
+    String fmt(int minor) => showAmounts ? Money.format(minor, currency) : mask;
     final hasBudget = budget > 0;
     final left = budget - spent;
     final top = categories.where((c) => c.spentMinor > 0).take(3);
