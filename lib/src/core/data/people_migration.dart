@@ -14,12 +14,30 @@ import 'package:budgetly/src/core/models/txn_split.dart';
 ///   already sliced, so it returns the *same instance* — which is how the
 ///   caller knows not to rewrite the vault.
 /// - **Nothing is invented.** A transaction with no name keeps none, so the
-///   unnamed ("Unspecified") bucket survives exactly as it is.
+///   unnamed ("Unspecified") bucket survives exactly as it is. On a split with
+///   named slices the `counterparty` is a label made from those names, not a
+///   name the owner typed, so it registers nobody. An unreferenced person
+///   whose name is the label of a split between several people is removed:
+///   versions up to 0.28.0 registered those labels.
 abstract final class PeopleMigration {
   /// [newId] mints ids for the people that get created (uuid in the app, a
   /// counter in tests).
   static AppData run(AppData data, {required String Function() newId}) {
-    final people = [...data.people];
+    final referenced = <String>{
+      for (final t in data.txns) ...[
+        ?t.personId,
+        for (final s in t.splits) s.personId,
+      ],
+    };
+    final sharedLabels = <String>{
+      for (final t in data.txns)
+        if (t.splits.length > 1) t.counterparty.trim().toLowerCase(),
+    };
+    final people = [
+      for (final p in data.people)
+        if (referenced.contains(p.id) || !sharedLabels.contains(p.nameKey)) p,
+    ];
+    var peopleChanged = people.length != data.people.length;
     final byName = <String, Person>{for (final p in people) p.nameKey: p};
 
     Person register(String name) {
@@ -29,6 +47,7 @@ abstract final class PeopleMigration {
       final created = Person(id: newId(), name: name.trim());
       byName[key] = created;
       people.add(created);
+      peopleChanged = true;
       return created;
     }
 
@@ -36,7 +55,7 @@ abstract final class PeopleMigration {
     final txns = <Txn>[];
     for (final t in data.txns) {
       final name = t.counterparty.trim();
-      if (name.isEmpty) {
+      if (name.isEmpty || t.splits.isNotEmpty) {
         txns.add(t);
         continue;
       }
@@ -58,10 +77,7 @@ abstract final class PeopleMigration {
       // Such a record (only reachable from very old hand-edited data) keeps its
       // scalars and stays in the legacy read path.
       final oneDirection = t.reimbursableMinor == 0 || t.payableMinor == 0;
-      if (t.type == TxnType.expense &&
-          t.isSplit &&
-          t.splits.isEmpty &&
-          oneDirection) {
+      if (t.type == TxnType.expense && t.isSplit && oneDirection) {
         txns.add(
           t.copyWith(
             splits: [
@@ -75,7 +91,6 @@ abstract final class PeopleMigration {
       txns.add(t);
     }
 
-    final peopleChanged = people.length != data.people.length;
     if (!txnsChanged && !peopleChanged) return data;
     return data.copyWith(
       people: peopleChanged ? people : data.people,

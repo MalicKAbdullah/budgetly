@@ -122,6 +122,17 @@ void main() {
   });
 
   group('Money lent out is the owner’s call', () {
+    test('and the choice is saved with the transaction', () {
+      final lent = _txn(
+        id: 'lent',
+        amountMinor: 2000,
+        date: _created,
+        reimbursableMinor: 2000,
+        receivableCountsAsSavings: true,
+      );
+      expect(Txn.fromJson(lent.toJson()).receivableCountsAsSavings, isTrue);
+    });
+
     test('a loan is not counted by default — the cash has gone', () {
       final data = _vault(
         txns: [

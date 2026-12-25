@@ -339,6 +339,51 @@ void main() {
       expect(identical(PeopleMigration.run(plain, newId: _ids()), plain), true);
     });
 
+    group('the label of a bill split between several people', () {
+      const people = [
+        Person(id: 'p1', name: 'Ali'),
+        Person(id: 'p2', name: 'Sara'),
+      ];
+      final shared = Txn(
+        id: 'shared',
+        type: TxnType.expense,
+        amountMinor: 3000,
+        date: start,
+        accountId: 'cash',
+        reimbursableMinor: 2000,
+        counterparty: 'Ali, Sara',
+        splits: const [
+          TxnSplit(personId: 'p1', amountMinor: 1000),
+          TxnSplit(personId: 'p2', amountMinor: 1000),
+        ],
+        createdAt: start,
+      );
+
+      test('registers nobody', () {
+        final data = AppData(
+          currency: Currencies.pkr,
+          people: people,
+          txns: [shared],
+        );
+        expect(identical(PeopleMigration.run(data, newId: _ids()), data), true);
+      });
+
+      test('is removed where an earlier version registered it', () {
+        final data = AppData(
+          currency: Currencies.pkr,
+          people: const [
+            ...people,
+            Person(id: 'extra', name: 'Ali, Sara'),
+            Person(id: 'unused', name: 'Omar'),
+          ],
+          txns: [shared],
+        );
+        final after = PeopleMigration.run(data, newId: _ids());
+        expect(after.people.map((p) => p.id), ['p1', 'p2', 'unused']);
+        expect(after.txns, data.txns);
+      });
+    });
+
     test('a round-trip adds no keys to untouched records', () {
       final after = PeopleMigration.run(_v11(), newId: _ids());
       final salary = after.txnById('salary')!.toJson();

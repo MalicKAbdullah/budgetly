@@ -1,0 +1,3 @@
+"Counts as my money" on money you lent is remembered after a restart.
+Splitting a bill between several people no longer adds an extra person with all their names. Any that were added are removed.
+Home and Budgets show the same number of days left.
