@@ -14,14 +14,9 @@ A complete picture of your money: spending, budgets, accounts and what you share
 
 <table>
   <tr>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/1-dark.webp"><img src="docs/screenshots/1-light.webp" alt="The Budgetly home screen showing how much of December's budget is left, two budgets to watch and who owes money." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/2-dark.webp"><img src="docs/screenshots/2-light.webp" alt="The Budgets screen with December spending against each category's budget and what is left in each." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/3-dark.webp"><img src="docs/screenshots/3-light.webp" alt="The Activity list with December spending and income, and each day's transactions including a split bill." width="100%"></picture></td>
-  </tr>
-  <tr>
-    <td align="center">What is left to spend</td>
-    <td align="center">Monthly category budgets</td>
-    <td align="center">Every transaction, searchable</td>
+    <td width="33%"><img src="docs/pictures/1.webp" alt="Budgetly: See what is left to spend" width="100%"></td>
+    <td width="33%"><img src="docs/pictures/2.webp" alt="Budgetly: A budget for everything" width="100%"></td>
+    <td width="33%"><img src="docs/pictures/3.webp" alt="Budgetly: Split a bill, count only your share" width="100%"></td>
   </tr>
 </table>
 
@@ -42,14 +37,9 @@ Budgetly is a free, open-source budget app for Android. Keep track of cash, bank
 
 <table>
   <tr>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/4-dark.webp"><img src="docs/screenshots/4-light.webp" alt="The People screen listing who owes you and whom you owe after splitting bills." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-dark.webp"><img src="docs/screenshots/5-light.webp" alt="The first screen of Budgetly, asking which currency your amounts are in, with a button to use US dollars." width="100%"></picture></td>
-    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/6-dark.webp"><img src="docs/screenshots/6-light.webp" alt="The Savings screen showing the amount free to spend above a target, with money lent out listed below." width="100%"></picture></td>
-  </tr>
-  <tr>
-    <td align="center">Split bills, settle up</td>
-    <td align="center">Choose your currency</td>
-    <td align="center">Keep savings untouched</td>
+    <td width="33%"><img src="docs/pictures/4.webp" alt="Budgetly: Know who owes you" width="100%"></td>
+    <td width="33%"><img src="docs/pictures/5.webp" alt="Budgetly: Keep savings untouched" width="100%"></td>
+    <td width="33%"><img src="docs/pictures/6.webp" alt="Budgetly: Works in your currency" width="100%"></td>
   </tr>
 </table>
 
