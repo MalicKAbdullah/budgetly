@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:budgetly/src/core/app_info.dart';
 import 'package:budgetly/src/core/providers.dart';
 import 'package:budgetly/src/core/store_build.dart';
 import 'package:budgetly/src/features/backup/backup_codec.dart';
@@ -117,10 +118,18 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           const _Footnote('Replaces all data with a .budgetlybackup file.'),
-          if (!kStoreBuild) ...[
-            const _Section('Updates'),
-            const UpdateCheckTile(),
-          ],
+          const _Section(kStoreBuild ? 'About' : 'Updates and about'),
+          RowGroup(
+            children: [
+              SettingsTile(
+                icon: Icons.new_releases_rounded,
+                title: "What's new",
+                subtitle: 'Changes in each version',
+                onTap: () => openWhatsNew(context, AppInfo.whatsNewAsset),
+              ),
+              if (!kStoreBuild) const UpdateCheckTile(),
+            ],
+          ),
           const SizedBox(height: AppSpacing.lg),
           RowGroup(children: [StarTile(prompt: ref.watch(starPromptProvider))]),
           const SizedBox(height: AppSpacing.xl),
@@ -289,7 +298,8 @@ class _UpdateCheckTileState extends ConsumerState<UpdateCheckTile> {
   @override
   Widget build(BuildContext context) {
     final autoCheck = ref.watch(updateAutoCheckProvider).valueOrNull ?? true;
-    return RowGroup(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         SettingsTile(
           icon: Icons.system_update_alt_rounded,
@@ -306,6 +316,7 @@ class _UpdateCheckTileState extends ConsumerState<UpdateCheckTile> {
             },
           ),
         ),
+        const Divider(height: 1, indent: 68),
         SettingsTile(
           icon: Icons.refresh_rounded,
           title: 'Check now',
