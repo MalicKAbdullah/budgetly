@@ -35,11 +35,14 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
     // Register the people the typed names refer to. Idempotent: it returns the
     // same instance once there is nothing left to migrate, so a vault that is
     // already current is never rewritten.
-    var next = PeopleMigration.run(data, newId: _uuid.v4);
+    var next = PeopleMigration.run(
+      data,
+      newId: _uuid.v4,
+    ).withoutOrphanedTemplates();
 
     // Materialize any due recurring transactions (with catch-up) on open.
     final result = RecurringMaterializer.run(
-      templates: data.recurringTemplates,
+      templates: next.recurringTemplates,
       now: ref.read(clockProvider)(),
       newId: _uuid.v4,
     );
@@ -123,15 +126,18 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
     return _commit(_data.copyWith(accounts: accounts));
   }
 
-  /// Removes an account and every transaction that touches it (keeping the
-  /// data consistent). The UI should prefer archiving when history matters.
+  /// Removes an account and every transaction and repeating transaction that
+  /// touches it, which keeps the data consistent. The UI should prefer
+  /// archiving when history matters.
   Future<void> deleteAccount(String id) => _commit(
-    _data.copyWith(
-      accounts: _data.accounts.where((a) => a.id != id).toList(),
-      txns: _data.txns
-          .where((t) => t.accountId != id && t.toAccountId != id)
-          .toList(),
-    ),
+    _data
+        .copyWith(
+          accounts: _data.accounts.where((a) => a.id != id).toList(),
+          txns: _data.txns
+              .where((t) => t.accountId != id && t.toAccountId != id)
+              .toList(),
+        )
+        .withoutOrphanedTemplates(),
   );
 
   // -- Categories ---------------------------------------------------------
@@ -227,6 +233,7 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
     required int amountMinor,
     required String accountId,
     required DateTime date,
+    int offsetMinor = 0,
   }) {
     final txn = PeopleLedger.settlementTxn(
       id: _uuid.v4(),
@@ -236,6 +243,7 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
       amountMinor: amountMinor,
       accountId: accountId,
       date: date,
+      offsetMinor: offsetMinor,
       createdAt: ref.read(clockProvider)(),
     );
     return _commit(_data.copyWith(txns: [..._data.txns, txn]));
@@ -386,14 +394,9 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
     var updated = t.copyWith(active: active);
     if (active) {
       final now = ref.read(clockProvider)();
-      var next = updated.nextRunDate;
-      var guard = 0;
-      while (!next.isAfter(now) &&
-          guard < RecurringMaterializer.maxCatchUpPerTemplate) {
-        next = RecurringMaterializer.advance(updated.interval, next);
-        guard++;
-      }
-      updated = updated.copyWith(nextRunDate: next);
+      updated = updated.copyWith(
+        nextRunDate: RecurringMaterializer.firstRunAfter(updated, now),
+      );
     }
     return _commit(
       _data.copyWith(
@@ -407,6 +410,7 @@ final class AppDataNotifier extends AsyncNotifier<AppData> {
   // -- Backup restore -----------------------------------------------------
 
   /// Replaces the whole dataset with a decoded backup (Phase 1: replace only).
-  Future<void> importBackup(AppData imported) =>
-      _commit(PeopleMigration.run(imported, newId: _uuid.v4));
+  Future<void> importBackup(AppData imported) => _commit(
+    PeopleMigration.run(imported, newId: _uuid.v4).withoutOrphanedTemplates(),
+  );
 }

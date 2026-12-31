@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/models/txn.dart';
 
@@ -34,6 +36,22 @@ final class PersonBucket {
   final List<Txn> settlements = [];
   final List<TargetedSettlement> targeted = [];
   final Map<DebtKind, int> pool = {};
+  int offsetMinor = 0;
+
+  int _open(DebtKind kind) =>
+      debts.where((d) => d.kind == kind).fold(0, (s, d) => s + d.remaining);
+
+  /// Takes [amount] off the debts of [kind], in their current order.
+  void _clear(DebtKind kind, int amount) {
+    var left = amount;
+    for (final d in debts) {
+      if (left <= 0) break;
+      if (d.kind != kind) continue;
+      final take = math.min(left, d.remaining);
+      d.remaining -= take;
+      left -= take;
+    }
+  }
 
   PersonPosition resolve() {
     // Oldest first, ties broken by entry order then id so the allocation is
@@ -61,17 +79,19 @@ final class PersonBucket {
       if (left > 0) extra[kind] = (extra[kind] ?? 0) + left;
     }
 
+    // Offsets go before cash, so that paying more than the net still leaves
+    // nothing open on the smaller side.
+    final offset = DebtKind.values.fold(
+      offsetMinor,
+      (most, kind) => math.min(most, _open(kind)),
+    );
+    for (final kind in DebtKind.values) {
+      _clear(kind, offset);
+    }
+
     // Everything else clears the oldest open debt first.
     for (final kind in DebtKind.values) {
-      var left = extra[kind] ?? 0;
-      if (left <= 0) continue;
-      for (final d in debts) {
-        if (d.kind != kind || d.remaining == 0) continue;
-        final take = left < d.remaining ? left : d.remaining;
-        d.remaining -= take;
-        left -= take;
-        if (left == 0) break;
-      }
+      _clear(kind, extra[kind] ?? 0);
     }
 
     final entries =

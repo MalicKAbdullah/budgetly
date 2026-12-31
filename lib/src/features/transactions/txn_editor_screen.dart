@@ -60,9 +60,11 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
     }
     _type = existing.type;
     _amount.text = Money.toInput(existing.amountMinor, _currency);
-    _accountId = existing.accountId;
-    _toAccountId = existing.toAccountId;
-    _categoryId = existing.categoryId;
+    // Only what still exists can be selected; a deleted category reads as
+    // uncategorized everywhere.
+    _accountId = data.accountById(existing.accountId)?.id;
+    _toAccountId = data.accountById(existing.toAccountId)?.id;
+    _categoryId = data.categoryById(existing.categoryId)?.id;
     _date = existing.date;
     _note.text = existing.note;
     _isSplit = existing.isSplit;
@@ -139,30 +141,37 @@ class _TxnEditorScreenState extends ConsumerState<TxnEditorScreen> {
     }
     // A bill somebody else fronted in full moves no cash of the owner's, so
     // zero is a legitimate amount — but only then.
-    if (paid <= 0 && payable == 0) {
+    final offsetOnly = paid == 0 && (_existing?.offsetMinor ?? 0) > 0;
+    if (paid <= 0 && payable == 0 && !offsetOnly) {
       setState(() => _error = 'Enter a valid amount.');
       return;
     }
 
-    final txn = Txn(
-      id: _existing?.id ?? _uuid.v4(),
+    // An edit is a copy of the stored transaction, so whatever this form does
+    // not show is kept.
+    final base =
+        _existing ??
+        Txn(
+          id: _uuid.v4(),
+          type: _type,
+          amountMinor: paid,
+          date: _date,
+          accountId: _accountId!,
+          createdAt: DateTime.now(),
+        );
+    final txn = base.copyWith(
       type: _type,
       amountMinor: paid,
       date: _date,
-      accountId: _accountId!,
+      accountId: _accountId,
       toAccountId: _type == TxnType.transfer ? _toAccountId : null,
       categoryId: _type == TxnType.expense ? _categoryId : null,
       note: _note.text.trim(),
       reimbursableMinor: reimbursable,
       payableMinor: payable,
       splits: splits,
-      // A settlement keeps the one person it squares up with.
-      personId: _isSettlement ? _existing?.personId : null,
-      counterparty: _isSettlement ? _existing?.counterparty ?? '' : names,
-      settlement: _existing?.settlement ?? false,
-      // Preserve the legacy repayment→expense link when editing a repayment.
-      reimbursesTxnId: _existing?.reimbursesTxnId,
-      createdAt: _existing?.createdAt ?? DateTime.now(),
+      // A settlement keeps the name of the person it squares up with.
+      counterparty: _isSettlement ? null : names,
     );
     await ref.read(appDataProvider.notifier).saveTxn(txn);
     if (mounted) context.pop();

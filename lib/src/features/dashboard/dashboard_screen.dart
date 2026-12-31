@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:budgetly/src/core/logic/calendar_days.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/money/money.dart';
@@ -274,7 +275,7 @@ class _Body extends ConsumerWidget {
 
   /// What one bar of the spending chart stands for.
   static String _bucketNoun(DateTime start, DateTime end) {
-    final days = end.difference(start).inDays + 1;
+    final days = calendarDaysBetween(start, end) + 1;
     if (days <= 62) return 'day';
     if (days <= 36 * 31) return 'month';
     return 'year';

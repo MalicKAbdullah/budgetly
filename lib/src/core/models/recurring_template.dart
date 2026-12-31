@@ -24,7 +24,7 @@ enum RecurringInterval {
 /// salary is not in a savings category.
 @immutable
 final class RecurringTemplate {
-  const RecurringTemplate({
+  RecurringTemplate({
     required this.id,
     required this.type,
     required this.amountMinor,
@@ -36,8 +36,9 @@ final class RecurringTemplate {
     required this.nextRunDate,
     this.active = true,
     this.savingsEffectMinor,
+    int? dayOfMonth,
     required this.createdAt,
-  });
+  }) : dayOfMonth = dayOfMonth ?? nextRunDate.day;
 
   factory RecurringTemplate.fromJson(Map<String, dynamic> json) =>
       RecurringTemplate(
@@ -52,6 +53,7 @@ final class RecurringTemplate {
         nextRunDate: DateTime.parse(json['nextRunDate'] as String),
         active: json['active'] as bool? ?? true,
         savingsEffectMinor: (json['savingsEffectMinor'] as num?)?.toInt(),
+        dayOfMonth: (json['dayOfMonth'] as num?)?.toInt(),
         createdAt: DateTime.parse(json['createdAt'] as String),
       );
 
@@ -70,26 +72,34 @@ final class RecurringTemplate {
   /// transaction inherit its category's rule.
   final int? savingsEffectMinor;
 
+  /// The day of the month a monthly or yearly schedule falls on. Kept apart
+  /// from [nextRunDate], which is earlier than this in a month too short for
+  /// it. A vault that does not record it has only [nextRunDate] to go by.
+  final int dayOfMonth;
+
   final DateTime createdAt;
 
   RecurringTemplate copyWith({
     TxnType? type,
     int? amountMinor,
     String? accountId,
-    String? toAccountId,
-    String? categoryId,
+    Object? toAccountId = _keep,
+    Object? categoryId = _keep,
     String? note,
     RecurringInterval? interval,
     DateTime? nextRunDate,
     bool? active,
     Object? savingsEffectMinor = _keep,
+    int? dayOfMonth,
   }) => RecurringTemplate(
     id: id,
     type: type ?? this.type,
     amountMinor: amountMinor ?? this.amountMinor,
     accountId: accountId ?? this.accountId,
-    toAccountId: toAccountId ?? this.toAccountId,
-    categoryId: categoryId ?? this.categoryId,
+    toAccountId: toAccountId == _keep
+        ? this.toAccountId
+        : toAccountId as String?,
+    categoryId: categoryId == _keep ? this.categoryId : categoryId as String?,
     note: note ?? this.note,
     interval: interval ?? this.interval,
     nextRunDate: nextRunDate ?? this.nextRunDate,
@@ -97,10 +107,11 @@ final class RecurringTemplate {
     savingsEffectMinor: savingsEffectMinor == _keep
         ? this.savingsEffectMinor
         : savingsEffectMinor as int?,
+    dayOfMonth: dayOfMonth ?? this.dayOfMonth,
     createdAt: createdAt,
   );
 
-  /// Sentinel separating "leave the earmark alone" from "clear it".
+  /// Sentinel separating "leave this field alone" from "clear it".
   static const Object _keep = Object();
 
   Map<String, dynamic> toJson() => {
@@ -115,6 +126,7 @@ final class RecurringTemplate {
     'nextRunDate': nextRunDate.toIso8601String(),
     'active': active,
     if (savingsEffectMinor != null) 'savingsEffectMinor': savingsEffectMinor,
+    'dayOfMonth': dayOfMonth,
     'createdAt': createdAt.toIso8601String(),
   };
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people_allocation.dart';
@@ -71,6 +73,12 @@ final class PersonPosition {
 
   bool get isClear => owedToYouMinor == 0 && youOweMinor == 0;
 
+  /// What a settlement paying [amountMinor] cancels between the two
+  /// directions. Paying the whole net squares the person, so the smaller side
+  /// is set off against the larger; a part payment leaves both as they are.
+  int offsetFor(int amountMinor) =>
+      amountMinor >= netMinor.abs() ? math.min(owedToYouMinor, youOweMinor) : 0;
+
   List<DebtEntry> openEntries(DebtKind kind) =>
       entries.where((e) => e.kind == kind && e.isOpen).toList();
 
@@ -88,6 +96,10 @@ final class PersonPosition {
 /// its excess joins the oldest-first pool. Money never over-clears a debt:
 /// anything left over after every debt is cleared is simply unallocated (the
 /// person's position reads as square).
+///
+/// Before any cash is allocated, the [Txn.offsetMinor] of the settlements
+/// cancels that much of both directions, oldest first, as far as both still
+/// have something open.
 ///
 /// **Identity.** A split names its people through [Txn.splits]; a settlement
 /// through [Txn.personId]. Records the people migration did not rewrite are
@@ -131,6 +143,7 @@ abstract final class PeopleLedger {
     required DateTime date,
     required DateTime createdAt,
     String note = '',
+    int offsetMinor = 0,
   }) => Txn(
     id: id,
     type: kind == DebtKind.owedToYou ? TxnType.income : TxnType.expense,
@@ -140,6 +153,7 @@ abstract final class PeopleLedger {
     counterparty: person,
     personId: personId,
     settlement: true,
+    offsetMinor: offsetMinor,
     note: note.trim().isNotEmpty
         ? note.trim()
         : kind == DebtKind.owedToYou
@@ -260,6 +274,7 @@ abstract final class PeopleLedger {
         personId: person?.id,
       );
       b.settlements.add(t);
+      b.offsetMinor += t.offsetMinor;
       if (target != null) {
         b.targeted.add(TargetedSettlement(t, target.id));
       } else {

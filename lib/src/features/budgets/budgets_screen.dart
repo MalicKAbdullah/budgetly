@@ -3,6 +3,7 @@ import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:budgetly/src/core/widgets/confirm_delete.dart';
 import 'package:budgetly/src/core/logic/month.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
 import 'package:budgetly/src/core/models/category.dart';
@@ -26,6 +27,22 @@ class BudgetsScreen extends ConsumerWidget {
     );
     if (result != null) {
       await ref.read(appDataProvider.notifier).saveCategory(result);
+    }
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    String id,
+    String name,
+  ) async {
+    final confirmed = await confirmDelete(
+      context,
+      name: name,
+      consequence: 'Its transactions are kept, as uncategorized.',
+    );
+    if (confirmed) {
+      await ref.read(appDataProvider.notifier).deleteCategory(id);
     }
   }
 
@@ -96,9 +113,8 @@ class BudgetsScreen extends ConsumerWidget {
                             (x) => x.id == c.categoryId,
                           ),
                         ),
-                        onLongPress: () => ref
-                            .read(appDataProvider.notifier)
-                            .deleteCategory(c.categoryId),
+                        onLongPress: () =>
+                            _delete(context, ref, c.categoryId, c.name),
                       ),
                     if (uncategorized > 0)
                       AppListRow(

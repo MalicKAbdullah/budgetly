@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:budgetly/src/core/data/app_data.dart';
+import 'package:budgetly/src/core/widgets/confirm_delete.dart';
 import 'package:budgetly/src/core/models/recurring_template.dart';
 import 'package:budgetly/src/core/models/txn.dart';
 import 'package:budgetly/src/core/money/money.dart';
@@ -13,6 +15,26 @@ import 'package:budgetly/src/core/providers.dart';
 
 class RecurringScreen extends ConsumerWidget {
   const RecurringScreen({super.key});
+
+  static String _title(AppData data, RecurringTemplate t) => t.note.isNotEmpty
+      ? t.note
+      : data.categoryById(t.categoryId)?.name ?? t.type.label;
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    RecurringTemplate template,
+    String title,
+  ) async {
+    final confirmed = await confirmDelete(
+      context,
+      name: title,
+      consequence: 'It stops posting. Transactions already posted are kept.',
+    );
+    if (confirmed) {
+      await ref.read(appDataProvider.notifier).deleteRecurring(template.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -66,18 +88,14 @@ class RecurringScreen extends ConsumerWidget {
                     for (final t in templates)
                       _TemplateRow(
                         template: t,
-                        title: t.note.isNotEmpty
-                            ? t.note
-                            : data.categoryById(t.categoryId)?.name ??
-                                  t.type.label,
+                        title: _title(data, t),
                         currency: currency,
                         onToggle: (v) => ref
                             .read(appDataProvider.notifier)
                             .setRecurringActive(t.id, v),
                         onTap: () => context.push('/recurring/${t.id}'),
-                        onLongPress: () => ref
-                            .read(appDataProvider.notifier)
-                            .deleteRecurring(t.id),
+                        onLongPress: () =>
+                            _delete(context, ref, t, _title(data, t)),
                       ),
                   ],
                 ),
