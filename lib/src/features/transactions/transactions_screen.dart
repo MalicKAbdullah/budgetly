@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:budgetly/src/core/widgets/sliver_row_group.dart';
+import 'package:budgetly/src/core/logic/calendar_days.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/models/txn.dart';
 import 'package:budgetly/src/core/widgets/money_text.dart';
@@ -159,11 +161,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   }
 }
 
-/// One day of the activity list as a grouped card ([RowGroup]'s surface,
-/// rounded hairline border and inset separators), with its rows built only
-/// as they scroll into view. Each row sits on its own transparent [Material]
-/// so its ink shows above the card fill; the first and last rows clip that
-/// ink to the card's rounded corners.
+/// One day of the activity list as a grouped card.
 class TxnDayCard extends StatelessWidget {
   const TxnDayCard({required this.txns, required this.data, super.key});
 
@@ -171,78 +169,19 @@ class TxnDayCard extends StatelessWidget {
   final List<Txn> txns;
   final AppData data;
 
-  static const double _separatorIndent = 70;
-
   @override
-  Widget build(BuildContext context) {
-    final c = SuiteColors.of(context);
-    const corner = Radius.circular(AppSpacing.radiusLg);
-    const radius = BorderRadius.all(corner);
-    final last = txns.length - 1;
-    return DecoratedSliver(
-      decoration: ShapeDecoration(
-        color: c.surface,
-        shape: const RoundedRectangleBorder(borderRadius: radius),
-      ),
-      sliver: DecoratedSliver(
-        // The border is drawn over the rows, as a [Material]'s is.
-        position: DecorationPosition.foreground,
-        decoration: ShapeDecoration(
-          shape: _ClippedOutline(
-            borderRadius: radius,
-            side: BorderSide(color: c.hairline),
-          ),
-        ),
-        sliver: SliverList.builder(
-          itemCount: txns.length,
-          itemBuilder: (context, i) {
-            final t = txns[i];
-            Widget row = Material(
-              type: MaterialType.transparency,
-              child: TxnTile(
-                txn: t,
-                data: data,
-                onTap: () => context.push('/txn/${t.id}'),
-              ),
-            );
-            if (i == 0 || i == last) {
-              row = ClipRRect(
-                borderRadius: BorderRadius.vertical(
-                  top: i == 0 ? corner : Radius.zero,
-                  bottom: i == last ? corner : Radius.zero,
-                ),
-                child: row,
-              );
-            }
-            if (i == 0) return row;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Divider(height: 1, indent: _separatorIndent, color: c.hairline),
-                row,
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// A [RoundedRectangleBorder] whose stroke is clipped to the shape's outer
-/// edge, as a [Material] with an anti-aliased clip paints its border — so the
-/// rounded corners match [RowGroup] pixel for pixel.
-class _ClippedOutline extends RoundedRectangleBorder {
-  const _ClippedOutline({super.borderRadius, super.side});
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    canvas
-      ..save()
-      ..clipPath(getOuterPath(rect, textDirection: textDirection));
-    super.paint(canvas, rect, textDirection: textDirection);
-    canvas.restore();
-  }
+  Widget build(BuildContext context) => SliverRowGroup(
+    separatorIndent: 70,
+    itemCount: txns.length,
+    itemBuilder: (context, i) {
+      final t = txns[i];
+      return TxnTile(
+        txn: t,
+        data: data,
+        onTap: () => context.push('/txn/${t.id}'),
+      );
+    },
+  );
 }
 
 /// A day's heading in the activity list: the date and what the day cost.
@@ -262,7 +201,7 @@ class TxnDayHeader extends StatelessWidget {
 
   String _label(DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
-    final diff = today.difference(day).inDays;
+    final diff = calendarDaysBetween(day, today);
     if (diff == 0) return 'Today';
     if (diff == 1) return 'Yesterday';
     return day.year == now.year

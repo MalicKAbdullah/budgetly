@@ -1,3 +1,4 @@
+import 'package:budgetly/src/core/logic/calendar_days.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/models/txn.dart';
 import 'package:intl/intl.dart';
@@ -146,7 +147,7 @@ abstract final class DashboardFlow {
     var to = _day(end);
     if (to.isBefore(from)) (from, to) = (to, from);
 
-    if (to.difference(from).inDays > 1200) {
+    if (calendarDaysBetween(from, to) > 1200) {
       final days =
           data.txns
               .where(
@@ -163,7 +164,7 @@ abstract final class DashboardFlow {
       }
     }
 
-    final spanDays = to.difference(from).inDays + 1;
+    final spanDays = calendarDaysBetween(from, to) + 1;
     if (spanDays <= 62) return _dayBuckets(data, from, to);
 
     final spanMonths = (to.year - from.year) * 12 + (to.month - from.month) + 1;
@@ -178,7 +179,7 @@ abstract final class DashboardFlow {
   ) {
     final multiMonth = from.month != to.month || from.year != to.year;
     final buckets = <SpendBucket>[];
-    for (var d = from; !d.isAfter(to); d = d.add(const Duration(days: 1))) {
+    for (var d = from; !d.isAfter(to); d = addDays(d, 1)) {
       final day = _day(d);
       final total = data.txns
           .where(

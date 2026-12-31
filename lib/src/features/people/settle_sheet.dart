@@ -45,6 +45,7 @@ Future<void> showSettleSheet(
         amountMinor: result.amountMinor,
         accountId: result.accountId,
         date: result.date,
+        offsetMinor: position.offsetFor(result.amountMinor),
       );
 }
 
@@ -110,7 +111,10 @@ class _SettleFormState extends State<_SettleForm> {
 
   void _submit() {
     final minor = Money.parse(_amount.text, widget.currency);
-    if (minor == null || minor <= 0) {
+    // Nothing changes hands when the two directions cancel out exactly.
+    if (minor == null ||
+        minor < 0 ||
+        (minor == 0 && widget.position.offsetFor(0) == 0)) {
       setState(
         () => _error =
             Money.inputError(_amount.text, widget.currency) ??

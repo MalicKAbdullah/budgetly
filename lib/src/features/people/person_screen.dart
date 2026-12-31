@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:budgetly/src/core/widgets/sliver_row_group.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/money/money.dart';
@@ -57,63 +58,82 @@ class PersonScreen extends ConsumerWidget {
                 onPressed: () => showSettleSheet(context, ref, position),
               ),
             ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.gutter,
-          AppSpacing.sm,
-          AppSpacing.gutter,
-          AppSpacing.xl,
-        ),
-        children: [
-          _NetCard(position: position, currency: currency),
-          const SizedBox(height: AppSpacing.lg),
-          _Section(
-            title: 'They owe you',
-            entries: position.openEntries(DebtKind.owedToYou),
-            data: data,
-          ),
-          _Section(
-            title: 'You owe them',
-            entries: position.openEntries(DebtKind.youOwe),
-            data: data,
-          ),
-          if (position.settlements.isNotEmpty) ...[
-            const SectionHeader(title: 'Settlements'),
-            RowGroup(
-              children: [
-                for (final t in position.settlements)
-                  TxnTile(
-                    txn: t,
-                    data: data,
-                    onTap: () => context.push('/txn/${t.id}'),
-                  ),
-              ],
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter,
+              AppSpacing.sm,
+              AppSpacing.gutter,
+              AppSpacing.xl,
             ),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.info_outline_rounded,
-                size: 18,
-                color: SuiteColors.of(context).textTertiary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'A settlement clears the oldest debt first. It moves real '
-                  'cash in or out of the account you pick, but never counts '
-                  'as income or spending.',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: SuiteColors.of(context).textSecondary,
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                    child: _NetCard(position: position, currency: currency),
                   ),
                 ),
-              ),
-            ],
+                _Section(
+                  title: 'They owe you',
+                  entries: position.openEntries(DebtKind.owedToYou),
+                  data: data,
+                ),
+                _Section(
+                  title: 'You owe them',
+                  entries: position.openEntries(DebtKind.youOwe),
+                  data: data,
+                ),
+                if (position.settlements.isNotEmpty) ...[
+                  const SliverToBoxAdapter(
+                    child: SectionHeader(title: 'Settlements'),
+                  ),
+                  SliverRowGroup(
+                    itemCount: position.settlements.length,
+                    itemBuilder: (context, i) {
+                      final t = position.settlements[i];
+                      return TxnTile(
+                        txn: t,
+                        data: data,
+                        onTap: () => context.push('/txn/${t.id}'),
+                      );
+                    },
+                  ),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.lg),
+                  ),
+                ],
+                const SliverToBoxAdapter(child: _AllocationNote()),
+              ],
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AllocationNote extends StatelessWidget {
+  const _AllocationNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = SuiteColors.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline_rounded, size: 18, color: c.textTertiary),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            'A settlement clears the oldest debt first. It moves real '
+            'cash in or out of the account you pick, but never counts '
+            'as income or spending.',
+            style: AppTextStyles.bodySmall.copyWith(color: c.textSecondary),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -212,42 +232,42 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (entries.isEmpty) return const SizedBox.shrink();
+    if (entries.isEmpty) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
     final currency = data.currency;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionHeader(title: title),
-          RowGroup(
-            children: [
-              for (final e in entries)
-                AppListRow(
-                  onTap: () => context.push('/txn/${e.txn.id}'),
-                  leading: IconBadge(
-                    icon: CategoryVisual.icon(_category(e)),
-                    color: CategoryVisual.color(context, _category(e)),
-                  ),
-                  title: _label(e),
-                  subtitle:
-                      '${DateFormat.MMMd().format(e.txn.date)} · '
-                      '${Money.format(e.originalMinor, currency)} split'
-                      '${e.settledMinor > 0 ? ' · ${Money.format(e.settledMinor, currency)} settled' : ''}',
-                  trailing: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 132),
-                    child: AmountText(
-                      e.outstandingMinor,
-                      currency: currency,
-                      style: AppTextStyles.number,
-                      alignment: AlignmentDirectional.centerEnd,
-                    ),
-                  ),
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: SectionHeader(title: title)),
+        SliverRowGroup(
+          itemCount: entries.length,
+          itemBuilder: (context, i) {
+            final e = entries[i];
+            return AppListRow(
+              onTap: () => context.push('/txn/${e.txn.id}'),
+              leading: IconBadge(
+                icon: CategoryVisual.icon(_category(e)),
+                color: CategoryVisual.color(context, _category(e)),
+              ),
+              title: _label(e),
+              subtitle:
+                  '${DateFormat.MMMd().format(e.txn.date)} · '
+                  '${Money.format(e.originalMinor, currency)} split'
+                  '${e.settledMinor > 0 ? ' · ${Money.format(e.settledMinor, currency)} settled' : ''}',
+              trailing: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 132),
+                child: AmountText(
+                  e.outstandingMinor,
+                  currency: currency,
+                  style: AppTextStyles.number,
+                  alignment: AlignmentDirectional.centerEnd,
                 ),
-            ],
-          ),
-        ],
-      ),
+              ),
+            );
+          },
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+      ],
     );
   }
 

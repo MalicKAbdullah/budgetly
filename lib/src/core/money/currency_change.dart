@@ -31,6 +31,7 @@ final class CurrencyChange {
       final total = scale.amount(t.splitTotalMinor, 'Split of $name');
       return t.copyWith(
         amountMinor: scale.amount(t.amountMinor, name),
+        offsetMinor: scale.amount(t.offsetMinor, 'Offset in $name'),
         reimbursableMinor: t.reimbursableMinor > 0 ? total : 0,
         payableMinor: t.payableMinor == 0
             ? 0

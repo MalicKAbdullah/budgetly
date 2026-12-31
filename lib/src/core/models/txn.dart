@@ -53,6 +53,7 @@ final class Txn {
     this.personId,
     this.savingsEffectMinor,
     this.receivableCountsAsSavings = false,
+    this.offsetMinor = 0,
     required this.createdAt,
   });
 
@@ -77,6 +78,7 @@ final class Txn {
     savingsEffectMinor: (json['savingsEffectMinor'] as num?)?.toInt(),
     receivableCountsAsSavings:
         json['receivableCountsAsSavings'] as bool? ?? false,
+    offsetMinor: (json['offsetMinor'] as num?)?.toInt() ?? 0,
     createdAt: DateTime.parse(json['createdAt'] as String),
   );
 
@@ -148,6 +150,11 @@ final class Txn {
   /// transaction it is inert.
   final bool receivableCountsAsSavings;
 
+  /// On a settlement between people who owe each other: how much of each debt
+  /// is cancelled against the other. No cash moves for it, so it is not part
+  /// of [amountMinor].
+  final int offsetMinor;
+
   final DateTime createdAt;
 
   /// A settlement is money in transit — never income, never spending.
@@ -190,8 +197,8 @@ final class Txn {
     int? amountMinor,
     DateTime? date,
     String? accountId,
-    String? toAccountId,
-    String? categoryId,
+    Object? toAccountId = _keep,
+    Object? categoryId = _keep,
     String? note,
     int? reimbursableMinor,
     int? payableMinor,
@@ -202,14 +209,17 @@ final class Txn {
     String? personId,
     Object? savingsEffectMinor = _keep,
     bool? receivableCountsAsSavings,
+    int? offsetMinor,
   }) => Txn(
     id: id,
     type: type ?? this.type,
     amountMinor: amountMinor ?? this.amountMinor,
     date: date ?? this.date,
     accountId: accountId ?? this.accountId,
-    toAccountId: toAccountId ?? this.toAccountId,
-    categoryId: categoryId ?? this.categoryId,
+    toAccountId: toAccountId == _keep
+        ? this.toAccountId
+        : toAccountId as String?,
+    categoryId: categoryId == _keep ? this.categoryId : categoryId as String?,
     note: note ?? this.note,
     reimbursableMinor: reimbursableMinor ?? this.reimbursableMinor,
     payableMinor: payableMinor ?? this.payableMinor,
@@ -223,11 +233,12 @@ final class Txn {
         : savingsEffectMinor as int?,
     receivableCountsAsSavings:
         receivableCountsAsSavings ?? this.receivableCountsAsSavings,
+    offsetMinor: offsetMinor ?? this.offsetMinor,
     createdAt: createdAt,
   );
 
-  /// Sentinel that lets [copyWith] tell "leave [savingsEffectMinor] alone"
-  /// apart from "set it back to inheriting the category rule" (`null`).
+  /// Sentinel that lets [copyWith] tell "leave this field alone" apart from
+  /// "clear it" (`null`).
   static const Object _keep = Object();
 
   Map<String, dynamic> toJson() => {
@@ -248,6 +259,7 @@ final class Txn {
     if (personId != null) 'personId': personId,
     if (savingsEffectMinor != null) 'savingsEffectMinor': savingsEffectMinor,
     if (receivableCountsAsSavings) 'receivableCountsAsSavings': true,
+    if (offsetMinor != 0) 'offsetMinor': offsetMinor,
     'createdAt': createdAt.toIso8601String(),
   };
 }

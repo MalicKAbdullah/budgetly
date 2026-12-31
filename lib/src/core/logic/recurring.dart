@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show immutable;
+import 'package:budgetly/src/core/logic/calendar_days.dart';
 import 'package:budgetly/src/core/models/recurring_template.dart';
 import 'package:budgetly/src/core/models/txn.dart';
 
@@ -21,19 +22,29 @@ final class RecurringRunResult {
 abstract final class RecurringMaterializer {
   static const int maxCatchUpPerTemplate = 60;
 
-  static DateTime advance(RecurringInterval interval, DateTime from) =>
-      switch (interval) {
-        RecurringInterval.weekly => from.add(const Duration(days: 7)),
-        RecurringInterval.monthly => _addMonths(from, 1),
-        RecurringInterval.yearly => _addMonths(from, 12),
+  /// The run of [t] that follows the one on [from].
+  static DateTime advance(RecurringTemplate t, DateTime from) =>
+      switch (t.interval) {
+        RecurringInterval.weekly => addDays(from, 7),
+        RecurringInterval.monthly => _addMonths(from, 1, t.dayOfMonth),
+        RecurringInterval.yearly => _addMonths(from, 12, t.dayOfMonth),
       };
 
-  static DateTime _addMonths(DateTime d, int months) {
+  /// The first run of [t] after [now], starting from its stored next run.
+  static DateTime firstRunAfter(RecurringTemplate t, DateTime now) {
+    var next = t.nextRunDate;
+    while (!next.isAfter(now)) {
+      next = advance(t, next);
+    }
+    return next;
+  }
+
+  static DateTime _addMonths(DateTime d, int months, int dayOfMonth) {
     final total = d.month - 1 + months;
     final year = d.year + total ~/ 12;
     final month = total % 12 + 1;
     final lastDay = DateTime(year, month + 1, 0).day;
-    final day = d.day > lastDay ? lastDay : d.day;
+    final day = dayOfMonth > lastDay ? lastDay : dayOfMonth;
     return DateTime(year, month, day, d.hour, d.minute);
   }
 
@@ -69,7 +80,7 @@ abstract final class RecurringMaterializer {
             createdAt: now,
           ),
         );
-        next = advance(t.interval, next);
+        next = advance(t, next);
         guard++;
       }
       updated.add(t.copyWith(nextRunDate: next));

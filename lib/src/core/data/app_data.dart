@@ -124,6 +124,22 @@ final class AppData {
     return null;
   }
 
+  /// Without the repeating transactions whose account no longer exists: they
+  /// have nothing to post to. This instance when there are none.
+  AppData withoutOrphanedTemplates() {
+    final ids = {for (final a in accounts) a.id};
+    final kept = recurringTemplates
+        .where(
+          (t) =>
+              ids.contains(t.accountId) &&
+              (t.toAccountId == null || ids.contains(t.toAccountId)),
+        )
+        .toList();
+    return kept.length == recurringTemplates.length
+        ? this
+        : copyWith(recurringTemplates: kept);
+  }
+
   AppData copyWith({
     Currency? currency,
     List<Account>? accounts,

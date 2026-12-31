@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:intl/intl.dart';
+import 'package:budgetly/src/core/logic/calendar_days.dart';
 import 'package:budgetly/src/core/data/app_data.dart';
 import 'package:budgetly/src/core/logic/budgets.dart';
 import 'package:budgetly/src/core/logic/flow.dart';
@@ -267,9 +268,7 @@ final class DashboardSummary {
           ..sort((a, b) => b.spentMinor.compareTo(a.spentMinor));
 
     // -- Week ----------------------------------------------------------------
-    final weekDays = [
-      for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i)),
-    ];
+    final weekDays = [for (var i = 6; i >= 0; i--) addDays(today, -i)];
 
     // -- People and money ----------------------------------------------------
     final people = PeopleLedger.positions(data);
@@ -296,8 +295,8 @@ final class DashboardSummary {
       ],
       weekBeforeSpentMinor: _sumDays(
         spendByDay,
-        DashboardFlow.dayKey(today.subtract(const Duration(days: 13))),
-        DashboardFlow.dayKey(today.subtract(const Duration(days: 7))),
+        DashboardFlow.dayKey(addDays(today, -13)),
+        DashboardFlow.dayKey(addDays(today, -7)),
       ),
       recent: [for (final (_, i) in recent) txns[i]],
       todayCount: todayCount,
@@ -346,7 +345,7 @@ final class DashboardSummary {
   ) {
     var from = _fromKey(lo);
     var to = _fromKey(hi);
-    if (to.difference(from).inDays > 1200) {
+    if (calendarDaysBetween(from, to) > 1200) {
       if (firstExpense == 0) {
         from = to;
       } else {
@@ -355,11 +354,11 @@ final class DashboardSummary {
       }
     }
 
-    final spanDays = to.difference(from).inDays + 1;
+    final spanDays = calendarDaysBetween(from, to) + 1;
     if (spanDays <= 62) {
       final multiMonth = from.month != to.month || from.year != to.year;
       return [
-        for (var d = from; !d.isAfter(to); d = d.add(const Duration(days: 1)))
+        for (var d = from; !d.isAfter(to); d = addDays(d, 1))
           () {
             final day = DateTime(d.year, d.month, d.day);
             return SpendBucket(

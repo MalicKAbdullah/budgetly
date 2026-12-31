@@ -37,8 +37,8 @@ class AccountsScreen extends ConsumerWidget {
       builder: (dialogContext) => AlertDialog(
         title: Text('Delete ${a.name}?'),
         content: const Text(
-          'This also deletes every transaction in this account. '
-          'To keep history, archive it instead.',
+          'This also deletes every transaction in this account and the '
+          'recurring ones that use it. To keep history, archive it instead.',
         ),
         actions: [
           TextButton(

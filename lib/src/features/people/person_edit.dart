@@ -2,6 +2,7 @@ import 'package:core_theme/core_theme.dart';
 import 'package:core_ui/core_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:budgetly/src/core/widgets/confirm_delete.dart';
 import 'package:budgetly/src/core/logic/people.dart';
 import 'package:budgetly/src/core/models/person.dart';
 import 'package:budgetly/src/core/providers.dart';
@@ -62,28 +63,13 @@ Future<void> confirmDeletePerson(
     );
     return;
   }
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text('Delete ${person.name}?'),
-      content: const Text('Nothing is recorded with them, so nothing is lost.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
-          style: FilledButton.styleFrom(
-            backgroundColor: SuiteColors.of(dialogContext).negative,
-            foregroundColor: Theme.of(dialogContext).colorScheme.onError,
-          ),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  if (!context.mounted) return;
+  final confirmed = await confirmDelete(
+    context,
+    name: person.name,
+    consequence: 'Nothing is recorded with them, so nothing is lost.',
   );
-  if (confirmed != true) return;
+  if (!confirmed) return;
   await ref.read(appDataProvider.notifier).deletePerson(person.id);
 }
 

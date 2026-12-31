@@ -30,6 +30,7 @@ class _State extends ConsumerState<RecurringEditorScreen> {
   String? _toAccountId;
   String? _categoryId;
   late DateTime _start;
+  late int _dayOfMonth;
   RecurringTemplate? _existing;
   String? _error;
 
@@ -52,15 +53,20 @@ class _State extends ConsumerState<RecurringEditorScreen> {
       _type = e.type;
       _interval = e.interval;
       _amount.text = Money.toInput(e.amountMinor, _currency);
-      _accountId = e.accountId;
-      _toAccountId = e.toAccountId;
-      _categoryId = e.categoryId;
+      _accountId = data.accountById(e.accountId)?.id;
+      _toAccountId = data.accountById(e.toAccountId)?.id;
+      _categoryId = data.categoryById(e.categoryId)?.id;
       _start = e.nextRunDate;
+      // A weekly schedule has no day of the month of its own.
+      _dayOfMonth = e.interval == RecurringInterval.weekly
+          ? e.nextRunDate.day
+          : e.dayOfMonth;
       _note.text = e.note;
     } else {
       _type = TxnType.expense;
       _interval = RecurringInterval.monthly;
       _start = DateTime.now();
+      _dayOfMonth = _start.day;
       _accountId = accounts.isNotEmpty ? accounts.first.id : null;
     }
   }
@@ -91,18 +97,27 @@ class _State extends ConsumerState<RecurringEditorScreen> {
       setState(() => _error = 'Choose a different destination account.');
       return;
     }
-    final template = RecurringTemplate(
-      id: _existing?.id ?? const Uuid().v4(),
+    final base =
+        _existing ??
+        RecurringTemplate(
+          id: const Uuid().v4(),
+          type: _type,
+          amountMinor: minor,
+          accountId: _accountId!,
+          interval: _interval,
+          nextRunDate: _start,
+          createdAt: DateTime.now(),
+        );
+    final template = base.copyWith(
       type: _type,
       amountMinor: minor,
-      accountId: _accountId!,
+      accountId: _accountId,
       toAccountId: _type == TxnType.transfer ? _toAccountId : null,
       categoryId: _type == TxnType.expense ? _categoryId : null,
       note: _note.text.trim(),
       interval: _interval,
       nextRunDate: _start,
-      active: _existing?.active ?? true,
-      createdAt: _existing?.createdAt ?? DateTime.now(),
+      dayOfMonth: _dayOfMonth,
     );
     await ref.read(appDataProvider.notifier).saveRecurring(template);
     if (mounted) context.pop();
@@ -114,8 +129,6 @@ class _State extends ConsumerState<RecurringEditorScreen> {
     if (mounted) context.pop();
   }
 
-  /// A transfer between the owner's own accounts never changes how much is
-  /// reserved, so it has nothing to earmark.
   Future<void> _pickStart() async {
     final picked = await showDatePicker(
       context: context,
@@ -123,7 +136,13 @@ class _State extends ConsumerState<RecurringEditorScreen> {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (picked != null) setState(() => _start = picked);
+    // Confirming the date already shown must not move a schedule set for the
+    // 31st to the 28th just because February is showing it.
+    if (picked == null || DateUtils.isSameDay(picked, _start)) return;
+    setState(() {
+      _start = picked;
+      _dayOfMonth = picked.day;
+    });
   }
 
   @override
